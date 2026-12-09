@@ -43,6 +43,18 @@ export const SettingsHomeScreen: React.FC = () => {
 
         <TouchableOpacity
           style={styles.row}
+          onPress={() => navigate({ name: 'WidgetStudio' })}>
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>Widget Studio (Home Screen Maker)</Text>
+            <Text style={styles.rowSub}>
+              Design Control Panels, Nothing &amp; Pixel Clocks, and Live Magic Text widgets
+            </Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.row}
           onPress={() => navigate({ name: 'SettingsShortcuts' })}>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Hidden Settings Shortcuts</Text>

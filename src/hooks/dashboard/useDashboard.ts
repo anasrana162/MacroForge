@@ -70,6 +70,10 @@ export const useDashboard = () => {
     navigate({ name: 'SettingsShortcuts' });
   }, [navigate]);
 
+  const openWidgetStudio = useCallback(() => {
+    navigate({ name: 'WidgetStudio' });
+  }, [navigate]);
+
   const actionBlocksCount = macros.filter((m) => m.isActionBlock).length;
 
   const needsLocationServices = useMemo(
@@ -120,5 +124,6 @@ export const useDashboard = () => {
     openGuide,
     openFileManager,
     openSettingsShortcuts,
+    openWidgetStudio,
   };
 };

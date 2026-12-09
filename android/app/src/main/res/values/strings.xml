@@ -6,4 +6,8 @@
     <string name="banking_tile_label">Banking Mode</string>
     <string name="macro_tile_1_label">Macro Tile 1</string>
     <string name="macro_tile_2_label">Macro Tile 2</string>
+    <string name="widget_panel_label">MacroForge Control Panel</string>
+    <string name="widget_panel_desc">Customizable dashboard of macros, folders, hidden settings, modes &amp; variables</string>
+    <string name="widget_clock_label">MacroForge Clock &amp; Status</string>
+    <string name="widget_clock_desc">Pixel &amp; Nothing-style custom clocks, live Magic Text status &amp; quick actions</string>
 </resources>

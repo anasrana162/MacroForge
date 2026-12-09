@@ -15,3 +15,4 @@ export { DragHandleIcon } from './DragHandleIcon';
 export { BrandLogoIcon } from './BrandLogoIcon';
 export { BookIcon } from './BookIcon';
 export { FolderIcon } from './FolderIcon';
+export { GridIcon } from './GridIcon';

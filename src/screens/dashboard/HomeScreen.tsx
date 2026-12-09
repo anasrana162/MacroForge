@@ -4,6 +4,7 @@ import {
   BoltIcon,
   BookIcon,
   FolderIcon,
+  GridIcon,
   ListIcon,
   PinIcon,
   PlusIcon,
@@ -46,6 +47,7 @@ export const HomeScreen: React.FC = () => {
     openGuide,
     openFileManager,
     openSettingsShortcuts,
+    openWidgetStudio,
   } = useDashboard();
 
   return (
@@ -120,10 +122,18 @@ export const HomeScreen: React.FC = () => {
             onPress={openVariables}
           />
           <QuickActionTile
+            title="Widget Studio"
+            subtitle="Clocks, Panels & Live Cards"
+            accentColor={colors.primary}
+            highlighted
+            icon={<GridIcon color={colors.primary} size={20} />}
+            onPress={openWidgetStudio}
+          />
+          <QuickActionTile
             title="File Manager"
             subtitle="Files, hidden, PDF, ZIP & RAR"
-            accentColor={colors.primary}
-            icon={<FolderIcon color={colors.primary} size={20} />}
+            accentColor={colors.text}
+            icon={<FolderIcon color={colors.text} size={20} />}
             onPress={openFileManager}
           />
           <QuickActionTile

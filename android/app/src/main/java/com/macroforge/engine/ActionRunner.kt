@@ -41,6 +41,7 @@ import com.macroforge.services.MacroNotificationListenerService
 import com.macroforge.system.BankingModeManager
 import com.macroforge.system.DeviceModesHelper
 import com.macroforge.system.PermissionHelper
+import com.macroforge.widgets.MacroWidgetUpdater
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -1099,6 +1100,11 @@ object ActionRunner {
                 } else {
                     warn("Could not open Settings target: ${targetAction.ifEmpty { targetComp }}")
                 }
+            }
+
+            "action.refresh_widgets" -> {
+                MacroWidgetUpdater.updateAllWidgets(context)
+                info("Refreshed all MacroForge Home Screen widgets")
             }
 
             else -> {

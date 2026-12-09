@@ -24,7 +24,8 @@ export type RouteEntry =
   | { name: 'Permissions' }
   | { name: 'Guide' }
   | { name: 'SettingsShortcuts' }
-  | { name: 'FileManager'; params?: { initialPath?: string } };
+  | { name: 'FileManager'; params?: { initialPath?: string } }
+  | { name: 'WidgetStudio'; params?: { editDesignId?: string } };
 
 interface NavigationState {
   activeTab: RootTab;

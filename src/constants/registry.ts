@@ -1895,6 +1895,15 @@ export const ACTION_DESCRIPTORS: ComponentDescriptor[] = [
       return `Open ${String(c.settingsAction || 'Settings').split('.').pop()}`;
     },
   },
+  {
+    type: 'action.refresh_widgets',
+    kind: 'action',
+    title: 'Refresh Home Screen Widgets',
+    subtitle: 'Immediately redraw all MacroForge Control Panel, Clock & Live Status widgets',
+    category: 'System & Shortcuts',
+    fields: [],
+    summarize: () => 'Refresh all Home Screen widgets',
+  },
 ];
 
 export const CONSTRAINT_DESCRIPTORS: ComponentDescriptor[] = [

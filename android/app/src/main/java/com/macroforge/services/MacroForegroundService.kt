@@ -31,6 +31,7 @@ import com.macroforge.engine.MacroEngine
 import com.macroforge.system.BankingModeManager
 import com.macroforge.system.PermissionHelper
 import com.macroforge.system.WifiHelper
+import com.macroforge.widgets.MacroWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -94,6 +95,14 @@ class MacroForegroundService : Service() {
                 Intent.ACTION_SCREEN_ON -> {
                     MacroEngine.dispatchTrigger(context, "trigger.screen_state") { node ->
                         node.getString("state", "on") == "on"
+                    }
+                    if (MacroWidgetUpdater.hasAnyPinnedWidgets(context)) {
+                        runCatching { MacroWidgetUpdater.updateAllWidgets(context) }
+                    }
+                }
+                Intent.ACTION_TIME_TICK -> {
+                    if (MacroWidgetUpdater.hasAnyPinnedWidgets(context)) {
+                        runCatching { MacroWidgetUpdater.updateAllWidgets(context) }
                     }
                 }
                 Intent.ACTION_SCREEN_OFF -> {
@@ -226,6 +235,9 @@ class MacroForegroundService : Service() {
             sensorMonitor.syncWithMacros()
             webhookServer.syncWithMacros()
             geofenceMonitor.syncWithMacros()
+            if (MacroWidgetUpdater.hasAnyPinnedWidgets(this)) {
+                runCatching { MacroWidgetUpdater.updateAllWidgets(this) }
+            }
         }
         return START_STICKY
     }
@@ -264,6 +276,7 @@ class MacroForegroundService : Service() {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+            addAction(Intent.ACTION_TIME_TICK)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(systemReceiver, filter, Context.RECEIVER_EXPORTED)

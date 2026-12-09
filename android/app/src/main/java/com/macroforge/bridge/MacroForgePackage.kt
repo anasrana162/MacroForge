@@ -9,7 +9,8 @@ class MacroForgePackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
         return listOf(
             MacroEngineModule(reactContext),
-            FileManagerModule(reactContext)
+            FileManagerModule(reactContext),
+            WidgetStudioModule(reactContext)
         )
     }
 

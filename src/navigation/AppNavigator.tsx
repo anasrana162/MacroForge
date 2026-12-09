@@ -7,6 +7,7 @@ import { ColorTheme } from '../constants/color';
 import { LayoutMetrics, useStyles } from '../hooks/useStyles';
 import { FileManagerBridge } from '../native/FileManagerBridge';
 import { MacroEngineBridge } from '../native/MacroEngineBridge';
+import { WidgetStudioBridge } from '../native/WidgetStudioBridge';
 import { HomeScreen } from '../screens/dashboard/HomeScreen';
 import { FileManagerScreen } from '../screens/files/FileManagerScreen';
 import { GuideScreen } from '../screens/guide/GuideScreen';
@@ -25,6 +26,7 @@ import { SettingsHomeScreen } from '../screens/settings/SettingsHomeScreen';
 import { SettingsShortcutsScreen } from '../screens/settings/SettingsShortcutsScreen';
 import { StopwatchesScreen } from '../screens/settings/StopwatchesScreen';
 import { VariablesScreen } from '../screens/settings/VariablesScreen';
+import { WidgetStudioScreen } from '../screens/widgets/WidgetStudioScreen';
 import { useMacroStore } from '../store/macroStore';
 import { RouteEntry, useNavigationStore } from '../store/navigationStore';
 
@@ -48,9 +50,17 @@ export const AppNavigator: React.FC = () => {
     const unsubFolder = FileManagerBridge.subscribeToOpenFolder((folderPath) => {
       navigate({ name: 'FileManager', params: { initialPath: folderPath } });
     });
+    const unsubWidget = WidgetStudioBridge.subscribeToEditWidget((designId) => {
+      navigate({ name: 'WidgetStudio', params: { editDesignId: designId } });
+    });
     FileManagerBridge.consumePendingOpenFolder().then((folderPath) => {
       if (folderPath) {
         navigate({ name: 'FileManager', params: { initialPath: folderPath } });
+      }
+    });
+    WidgetStudioBridge.consumePendingEditWidgetId().then((designId) => {
+      if (designId) {
+        navigate({ name: 'WidgetStudio', params: { editDesignId: designId } });
       }
     });
     const appStateSub = AppState.addEventListener('change', (state) => {
@@ -64,6 +74,7 @@ export const AppNavigator: React.FC = () => {
       unsubLog();
       unsubMacro();
       unsubFolder();
+      unsubWidget();
       appStateSub.remove();
       backSub.remove();
     };
@@ -111,6 +122,8 @@ export const AppNavigator: React.FC = () => {
         return <SettingsShortcutsScreen />;
       case 'FileManager':
         return <FileManagerScreen initialPath={route.params?.initialPath} />;
+      case 'WidgetStudio':
+        return <WidgetStudioScreen editDesignId={route.params?.editDesignId} />;
       case 'Tabs':
       default:
         switch (activeTab) {

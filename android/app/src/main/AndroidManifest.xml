@@ -65,6 +65,17 @@
       </activity>
 
       <activity
+        android:name=".WidgetConfigureActivity"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:excludeFromRecents="true"
+        android:noHistory="true"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+        </intent-filter>
+      </activity>
+
+      <activity
         android:name=".ShortcutActivity"
         android:theme="@android:style/Theme.Translucent.NoTitleBar"
         android:excludeFromRecents="true"
@@ -198,5 +209,46 @@
         android:name=".services.FloatingButtonService"
         android:enabled="true"
         android:exported="false" />
+
+      <!-- Custom Home Screen Widgets (Control Panel & Pixel/Nothing Clocks) -->
+      <receiver
+        android:name=".widgets.MacroControlPanelWidgetProvider"
+        android:label="@string/widget_panel_label"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widget_control_panel_info" />
+      </receiver>
+
+      <receiver
+        android:name=".widgets.MacroClockWidgetProvider"
+        android:label="@string/widget_clock_label"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widget_clock_info" />
+      </receiver>
+
+      <receiver
+        android:name=".widgets.WidgetPinReceiver"
+        android:exported="false">
+        <intent-filter>
+          <action android:name="com.macroforge.WIDGET_PINNED" />
+        </intent-filter>
+      </receiver>
+
+      <receiver
+        android:name=".widgets.WidgetActionReceiver"
+        android:exported="false">
+        <intent-filter>
+          <action android:name="com.macroforge.WIDGET_TILE_CLICK" />
+        </intent-filter>
+      </receiver>
     </application>
 </manifest>

@@ -32,6 +32,7 @@ import com.macroforge.system.BankingModeManager
 import com.macroforge.system.DeviceModesHelper
 import com.macroforge.system.PermissionHelper
 import com.macroforge.system.WifiHelper
+import com.macroforge.widgets.MacroWidgetUpdater
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -278,6 +279,7 @@ class MacroEngineModule(private val reactContext: ReactApplicationContext) :
             val clean = name.trim()
             val db = MacroDatabase.getInstance(reactContext)
             db.upsertVariable(MacroVariable(name = clean, type = type.uppercase(), value = value))
+            runCatching { MacroWidgetUpdater.updateAllWidgets(reactContext) }
             if (clean.isNotEmpty()) {
                 MacroEngine.dispatchTrigger(
                     reactContext,

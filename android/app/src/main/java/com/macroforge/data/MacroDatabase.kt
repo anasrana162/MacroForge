@@ -139,6 +139,25 @@ class MacroDatabase private constructor(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS custom_widgets (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'control_panel',
+                config_json TEXT NOT NULL DEFAULT '{}',
+                updated_at INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS widget_bindings (
+                app_widget_id INTEGER PRIMARY KEY,
+                design_id TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     // --- Macros CRUD ---
@@ -657,6 +676,109 @@ class MacroDatabase private constructor(context: Context) :
             if (pkgs.isNotEmpty()) setProtectedBankingApps(pkgs)
         }
         return count
+    }
+
+    // --- Custom Home Screen Widgets CRUD ---
+
+    @Synchronized
+    fun getAllWidgetDesigns(): List<JSONObject> {
+        val list = mutableListOf<JSONObject>()
+        readableDatabase.rawQuery(
+            "SELECT id, name, kind, config_json, updated_at FROM custom_widgets ORDER BY updated_at DESC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val obj = runCatching { JSONObject(c.getString(3)) }.getOrElse { JSONObject() }
+                obj.put("id", id)
+                obj.put("name", c.getString(1))
+                obj.put("kind", c.getString(2))
+                obj.put("updatedAt", c.getLong(4))
+                list.add(obj)
+            }
+        }
+        return list
+    }
+
+    @Synchronized
+    fun getWidgetDesignById(id: String): JSONObject? {
+        readableDatabase.rawQuery(
+            "SELECT id, name, kind, config_json, updated_at FROM custom_widgets WHERE id = ?",
+            arrayOf(id)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                val obj = runCatching { JSONObject(c.getString(3)) }.getOrElse { JSONObject() }
+                obj.put("id", c.getString(0))
+                obj.put("name", c.getString(1))
+                obj.put("kind", c.getString(2))
+                obj.put("updatedAt", c.getLong(4))
+                return obj
+            }
+        }
+        return null
+    }
+
+    @Synchronized
+    fun upsertWidgetDesign(design: JSONObject): JSONObject {
+        val now = System.currentTimeMillis()
+        val id = design.optString("id").ifBlank { "w_${now.toString(36)}_${(1000..9999).random()}" }
+        val name = design.optString("name", "My Widget").ifBlank { "My Widget" }
+        val kind = design.optString("kind", "control_panel").ifBlank { "control_panel" }
+        design.put("id", id)
+        design.put("name", name)
+        design.put("kind", kind)
+        design.put("updatedAt", now)
+
+        val cv = ContentValues().apply {
+            put("id", id)
+            put("name", name)
+            put("kind", kind)
+            put("config_json", design.toString())
+            put("updated_at", now)
+        }
+        writableDatabase.insertWithOnConflict("custom_widgets", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        return design
+    }
+
+    @Synchronized
+    fun deleteWidgetDesign(id: String): Boolean {
+        writableDatabase.delete("widget_bindings", "design_id = ?", arrayOf(id))
+        return writableDatabase.delete("custom_widgets", "id = ?", arrayOf(id)) > 0
+    }
+
+    @Synchronized
+    fun bindAppWidgetId(appWidgetId: Int, designId: String) {
+        val cv = ContentValues().apply {
+            put("app_widget_id", appWidgetId)
+            put("design_id", designId)
+        }
+        writableDatabase.insertWithOnConflict("widget_bindings", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    @Synchronized
+    fun unbindAppWidgetId(appWidgetId: Int) {
+        writableDatabase.delete("widget_bindings", "app_widget_id = ?", arrayOf(appWidgetId.toString()))
+    }
+
+    @Synchronized
+    fun getDesignIdForAppWidget(appWidgetId: Int): String? {
+        readableDatabase.rawQuery(
+            "SELECT design_id FROM widget_bindings WHERE app_widget_id = ?",
+            arrayOf(appWidgetId.toString())
+        ).use { c ->
+            return if (c.moveToFirst()) c.getString(0) else null
+        }
+    }
+
+    @Synchronized
+    fun getAllWidgetBindings(): Map<Int, String> {
+        val map = mutableMapOf<Int, String>()
+        readableDatabase.rawQuery("SELECT app_widget_id, design_id FROM widget_bindings", null).use { c ->
+            while (c.moveToNext()) {
+                map[c.getInt(0)] = c.getString(1)
+            }
+        }
+        return map
     }
 
     companion object {
