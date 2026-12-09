@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">MacroForge</string>
+    <string name="accessibility_service_label">MacroForge UI Automation</string>
+    <string name="accessibility_service_description">Optional service used by MacroForge for UI automation actions (auto-tap, gestures, screen reading, volume keys). Automatically pauses in Banking Mode.</string>
+    <string name="notification_listener_label">MacroForge Notification Trigger</string>
+    <string name="banking_tile_label">Banking Mode</string>
+    <string name="macro_tile_1_label">Macro Tile 1</string>
+    <string name="macro_tile_2_label">Macro Tile 2</string>
 </resources>

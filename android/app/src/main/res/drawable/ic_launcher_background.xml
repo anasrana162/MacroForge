@@ -1,0 +1,40 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep obsidian black base -->
+    <path
+        android:fillColor="#09090B"
+        android:pathData="M0,0h108v108h-108z" />
+
+    <!-- Subtle tactical geometric diagonal frame -->
+    <path
+        android:fillColor="#131318"
+        android:pathData="M0,78 L78,0 L108,0 L108,30 L30,108 L0,108 Z" />
+
+    <!-- Subtle dot-matrix grid accent -->
+    <path
+        android:fillColor="#26262F"
+        android:pathData="M24,24a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M38,24a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M52,24a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M66,24a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M80,24a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M24,38a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M80,38a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M24,68a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M80,68a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M24,82a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M38,82a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M52,82a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M66,82a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0
+                          M80,82a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0" />
+
+    <!-- Subtle crimson corner ribbon -->
+    <path
+        android:fillColor="#EF233C"
+        android:fillAlpha="0.22"
+        android:pathData="M74,108 L108,74 L108,108 Z" />
+</vector>
