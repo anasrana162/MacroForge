@@ -45,6 +45,11 @@ export const WidgetStudioScreen: React.FC<WidgetStudioScreenProps> = ({ editDesi
 
   const initializedTabRef = useRef(false);
   const lastAutoOpenedEditIdRef = useRef<string | null>(null);
+  const isEditorOpenRef = useRef(false);
+
+  useEffect(() => {
+    isEditorOpenRef.current = Boolean(editingState);
+  }, [editingState]);
 
   const templates = useMemo(() => createTemplateDesigns(), []);
   const isNova = launcherPkg.toLowerCase().includes('teslacoilsw');
@@ -79,7 +84,9 @@ export const WidgetStudioScreen: React.FC<WidgetStudioScreenProps> = ({ editDesi
   useEffect(() => {
     loadAll();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') loadAll();
+      if (state === 'active' && !isEditorOpenRef.current) {
+        loadAll();
+      }
     });
     return () => sub.remove();
   }, [loadAll]);

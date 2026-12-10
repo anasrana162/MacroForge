@@ -92,6 +92,7 @@ interface NativeWidgetStudioSpec {
   getWallpaperAccentHex(): Promise<string>;
   renderPreviewBase64(designJson: string): Promise<string>;
   consumePendingEditWidgetId(): Promise<string>;
+  consumePendingResetHome(): Promise<boolean>;
   addListener(eventName: string): void;
   removeListeners(count: number): void;
 }
@@ -167,12 +168,25 @@ export const WidgetStudioBridge = {
     return nativeMod.consumePendingEditWidgetId();
   },
 
+  async consumePendingResetHome(): Promise<boolean> {
+    if (!nativeMod) return false;
+    return nativeMod.consumePendingResetHome();
+  },
+
   subscribeToEditWidget(callback: (designId: string) => void): () => void {
     if (!emitter) return () => {};
     const sub = emitter.addListener('MacroForgeEditWidget', (raw: unknown) => {
       if (typeof raw === 'string' && raw.trim()) {
         callback(raw.trim());
       }
+    });
+    return () => sub.remove();
+  },
+
+  subscribeToResetHome(callback: () => void): () => void {
+    if (!emitter) return () => {};
+    const sub = emitter.addListener('MacroForgeResetHome', () => {
+      callback();
     });
     return () => sub.remove();
   },

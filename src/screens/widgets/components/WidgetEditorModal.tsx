@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  BackHandler,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { ColorTheme } from '../../../constants/color';
 import { LayoutMetrics, useStyles } from '../../../hooks/useStyles';
 import {
@@ -68,7 +74,7 @@ export const WidgetEditorModal: React.FC<WidgetEditorModalProps> = ({
     const timer = setTimeout(async () => {
       try {
         const uri = await WidgetStudioBridge.renderPreviewBase64(draft);
-        if (!cancelled) setPreviewUri(uri);
+        if (!cancelled && uri) setPreviewUri(uri);
       } catch {
         // ignore transient preview error
       }
@@ -78,6 +84,19 @@ export const WidgetEditorModal: React.FC<WidgetEditorModalProps> = ({
       clearTimeout(timer);
     };
   }, [draft, visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (editingTile) {
+        setEditingTile(null);
+      } else {
+        onCancel();
+      }
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, editingTile, onCancel]);
 
   if (!visible || !draft) return null;
 
@@ -173,9 +192,8 @@ export const WidgetEditorModal: React.FC<WidgetEditorModalProps> = ({
   ];
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onCancel}>
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        {/* Minimal top bar */}
+    <View style={styles.root}>
+      {/* Minimal top bar */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.cancelBtn} onPress={onCancel}>
             <Text style={styles.cancelBtnText}>Close</Text>
@@ -382,15 +400,20 @@ export const WidgetEditorModal: React.FC<WidgetEditorModalProps> = ({
           onCancel={() => setEditingTile(null)}
           onSave={handleSaveTile}
         />
-      </SafeAreaView>
-    </Modal>
+    </View>
   );
 };
 
 const themeStyles = (colors: ColorTheme, _layout: LayoutMetrics) =>
   ({
     root: {
-      flex: 1,
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 40,
+      elevation: 16,
       backgroundColor: colors.background,
     },
     header: {

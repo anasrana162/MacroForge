@@ -19,8 +19,16 @@ class MainActivity : ReactActivity() {
       DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    handleShortcutIntent(intent)
+    // Always pass null to prevent React Native Fragment/Modal state-restoration crashes & freezes
+    // when the activity is recreated while MacroForegroundService kept the process alive.
+    super.onCreate(null)
+    val hasDeepLink = handleShortcutIntent(intent)
+    if (!hasDeepLink && isLauncherLaunch(intent)) {
+      pendingOpenFolderPath = null
+      pendingEditWidgetDesignId = null
+      pendingResetToHome = true
+      resetHomeListeners.forEach { runCatching { it() } }
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -29,11 +37,28 @@ class MainActivity : ReactActivity() {
     handleShortcutIntent(intent)
   }
 
-  private fun handleShortcutIntent(intent: Intent?) {
-    if (intent == null) return
+  override fun onDestroy() {
+    if (isFinishing) {
+      pendingOpenFolderPath = null
+      pendingEditWidgetDesignId = null
+      pendingResetToHome = true
+    }
+    super.onDestroy()
+  }
+
+  private fun isLauncherLaunch(intent: Intent?): Boolean {
+    if (intent == null) return true
+    return intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+  }
+
+  private fun handleShortcutIntent(intent: Intent?): Boolean {
+    if (intent == null) return false
+    var handled = false
 
     val folderPath = intent.getStringExtra(EXTRA_OPEN_FOLDER_PATH)?.trim()
     if (!folderPath.isNullOrEmpty()) {
+      handled = true
+      pendingResetToHome = false
       pendingOpenFolderPath = folderPath
       folderListeners.forEach { runCatching { it(folderPath) } }
     }
@@ -45,7 +70,6 @@ class MainActivity : ReactActivity() {
         AppWidgetManager.INVALID_APPWIDGET_ID
       )
       if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-        // Confirm widget placement immediately so launcher keeps it while user edits
         setResult(
           Activity.RESULT_OK,
           Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -56,9 +80,13 @@ class MainActivity : ReactActivity() {
     }
 
     if (editDesignId.isNotEmpty()) {
+      handled = true
+      pendingResetToHome = false
       pendingEditWidgetDesignId = editDesignId
       widgetEditListeners.forEach { runCatching { it(editDesignId) } }
     }
+
+    return handled
   }
 
   companion object {
@@ -69,8 +97,11 @@ class MainActivity : ReactActivity() {
     private var pendingOpenFolderPath: String? = null
     @Volatile
     private var pendingEditWidgetDesignId: String? = null
+    @Volatile
+    private var pendingResetToHome: Boolean = false
     private val folderListeners = CopyOnWriteArrayList<(String) -> Unit>()
     private val widgetEditListeners = CopyOnWriteArrayList<(String) -> Unit>()
+    private val resetHomeListeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun consumePendingFolderPath(): String? {
       val value = pendingOpenFolderPath
@@ -98,6 +129,20 @@ class MainActivity : ReactActivity() {
 
     fun removeWidgetEditListener(listener: (String) -> Unit) {
       widgetEditListeners.remove(listener)
+    }
+
+    fun consumePendingResetToHome(): Boolean {
+      val value = pendingResetToHome
+      pendingResetToHome = false
+      return value
+    }
+
+    fun addResetHomeListener(listener: () -> Unit) {
+      resetHomeListeners.add(listener)
+    }
+
+    fun removeResetHomeListener(listener: () -> Unit) {
+      resetHomeListeners.remove(listener)
     }
   }
 }

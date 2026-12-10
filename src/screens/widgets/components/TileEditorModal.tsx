@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Modal,
   ScrollView,
   Text,
   TextInput,
@@ -91,9 +90,10 @@ export const TileEditorModal: React.FC<TileEditorModalProps> = ({
       ? deviceModes.map((m) => m.name)
       : ['Standard', 'Office', 'Home', 'Night', 'Driving'];
 
+  if (!visible) return null;
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={[styles.backdrop, { paddingBottom: keyboardHeight }]}>
+    <View style={[styles.backdrop, { paddingBottom: keyboardHeight }]}>
         <View style={styles.sheet}>
           <Text style={styles.title}>{initialTile ? 'Edit Widget Tile' : 'Add Widget Tile'}</Text>
 
@@ -310,15 +310,20 @@ export const TileEditorModal: React.FC<TileEditorModalProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
-    </Modal>
+    </View>
   );
 };
 
 const themeStyles = (colors: ColorTheme, _layout: LayoutMetrics) =>
   ({
     backdrop: {
-      flex: 1,
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 60,
+      elevation: 24,
       backgroundColor: colors.overlay,
       justifyContent: 'flex-end',
     },

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AppState, BackHandler, StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomTabBar } from '../components/BottomTabBar';
@@ -36,6 +36,8 @@ export const AppNavigator: React.FC = () => {
   const stack = useNavigationStore((s) => s.stack);
   const navigate = useNavigationStore((s) => s.navigate);
   const goBack = useNavigationStore((s) => s.goBack);
+  const resetToTab = useNavigationStore((s) => s.resetToTab);
+  const lastPermRefreshRef = useRef(0);
 
   const refreshAll = useMacroStore((s) => s.refreshAll);
   const refreshPermissions = useMacroStore((s) => s.refreshPermissions);
@@ -53,32 +55,59 @@ export const AppNavigator: React.FC = () => {
     const unsubWidget = WidgetStudioBridge.subscribeToEditWidget((designId) => {
       navigate({ name: 'WidgetStudio', params: { editDesignId: designId } });
     });
-    FileManagerBridge.consumePendingOpenFolder().then((folderPath) => {
+    const unsubResetHome = WidgetStudioBridge.subscribeToResetHome(() => {
+      resetToTab('Home');
+    });
+
+    Promise.all([
+      FileManagerBridge.consumePendingOpenFolder(),
+      WidgetStudioBridge.consumePendingEditWidgetId(),
+      WidgetStudioBridge.consumePendingResetHome(),
+    ]).then(([folderPath, designId, shouldResetHome]) => {
       if (folderPath) {
         navigate({ name: 'FileManager', params: { initialPath: folderPath } });
-      }
-    });
-    WidgetStudioBridge.consumePendingEditWidgetId().then((designId) => {
-      if (designId) {
+      } else if (designId) {
         navigate({ name: 'WidgetStudio', params: { editDesignId: designId } });
+      } else if (shouldResetHome) {
+        resetToTab('Home');
       }
     });
+
+    let resumeTimer: ReturnType<typeof setTimeout> | null = null;
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        refreshPermissions();
+        const now = Date.now();
+        if (now - lastPermRefreshRef.current < 1500) return;
+        lastPermRefreshRef.current = now;
+        if (resumeTimer) clearTimeout(resumeTimer);
+        // Defer slightly so Android's Recents -> App window focus transition finishes without contention
+        resumeTimer = setTimeout(() => {
+          refreshPermissions();
+        }, 220);
       }
     });
-    const backSub = BackHandler.addEventListener('hardwareBackPress', () => goBack());
+
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (goBack()) return true;
+      const curTab = useNavigationStore.getState().activeTab;
+      if (curTab !== 'Home') {
+        resetToTab('Home');
+        return true;
+      }
+      return false;
+    });
 
     return () => {
+      if (resumeTimer) clearTimeout(resumeTimer);
       unsubLog();
       unsubMacro();
       unsubFolder();
       unsubWidget();
+      unsubResetHome();
       appStateSub.remove();
       backSub.remove();
     };
-  }, [refreshAll, refreshPermissions, prependLog, navigate, goBack]);
+  }, [refreshAll, refreshPermissions, prependLog, navigate, goBack, resetToTab]);
 
   const topRoute = stack[stack.length - 1];
 
