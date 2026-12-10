@@ -29,6 +29,7 @@ import com.macroforge.R
 import com.macroforge.data.MacroDatabase
 import com.macroforge.engine.MacroEngine
 import com.macroforge.system.BankingModeManager
+import com.macroforge.system.DeviceModesHelper
 import com.macroforge.system.PermissionHelper
 import com.macroforge.system.WifiHelper
 import com.macroforge.widgets.MacroWidgetUpdater
@@ -46,7 +47,6 @@ class MacroForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var usageMonitorJob: Job? = null
     private var lastBatteryPercent: Int = -1
-    private var lastForegroundPackage: String? = null
     private var lastConnectedSsid: String = ""
     private var wifiConnected: Boolean = false
     private var activeWifiNetwork: Network? = null
@@ -106,6 +106,7 @@ class MacroForegroundService : Service() {
                     }
                 }
                 Intent.ACTION_SCREEN_OFF -> {
+                    clearForegroundPackage()
                     MacroEngine.dispatchTrigger(context, "trigger.screen_state") { node ->
                         node.getString("state", "on") == "off"
                     }
@@ -177,6 +178,12 @@ class MacroForegroundService : Service() {
                         val filterName = node.getString("deviceName", "").trim()
                         filterEvent == event &&
                             (filterName.isEmpty() || devName.contains(filterName, ignoreCase = true))
+                    }
+                    if (event == "device_disconnected") {
+                        serviceScope.launch {
+                            delay(500L)
+                            DeviceModesHelper.enforceOfficeMediaIfNoBluetooth(applicationContext)
+                        }
                     }
                 }
                 LocationManager.PROVIDERS_CHANGED_ACTION -> {
@@ -381,68 +388,62 @@ class MacroForegroundService : Service() {
         usageMonitorJob?.cancel()
         usageMonitorJob = serviceScope.launch {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            var lastQueryTimeMs = System.currentTimeMillis() - 1500L
             while (isActive) {
-                delay(1000L)
-                if (!pm.isInteractive) continue
-                if (!PermissionHelper.hasUsageStatsPermission(this@MacroForegroundService)) continue
+                if (!pm.isInteractive) {
+                    delay(1000L)
+                    lastQueryTimeMs = System.currentTimeMillis() - 500L
+                    continue
+                }
+                if (!PermissionHelper.hasUsageStatsPermission(this@MacroForegroundService)) {
+                    delay(1500L)
+                    continue
+                }
 
                 val db = MacroDatabase.getInstance(this@MacroForegroundService)
                 val hasProtectedApps = db.getProtectedBankingApps().isNotEmpty()
                 val hasAppTrigger = db.getEnabledMacros().any { m ->
                     m.triggers.any { it.enabled && it.type == "trigger.app_launched" }
                 }
-                if (!hasProtectedApps && !hasAppTrigger) continue
-
-                val currentPkg = queryCurrentForegroundApp() ?: continue
-                if (currentPkg == "com.android.systemui") continue
-                if (currentPkg != lastForegroundPackage) {
-                    val previousPkg = lastForegroundPackage
-                    lastForegroundPackage = currentPkg
-
-                    BankingModeManager.onForegroundAppChanged(this@MacroForegroundService, currentPkg)
-
-                    MacroEngine.dispatchTrigger(
-                        this@MacroForegroundService,
-                        "trigger.app_launched",
-                        extras = mapOf("fg_app" to currentPkg)
-                    ) { node ->
-                        val event = node.getString("event", "launched")
-                        val targets = buildSet {
-                            addAll(node.getStringList("packageNames"))
-                            val single = node.getString("packageName").trim()
-                            if (single.isNotEmpty()) add(single)
-                        }
-                        when (event) {
-                            "launched" -> targets.isNotEmpty() && currentPkg in targets
-                            "closed" -> targets.isNotEmpty() && previousPkg != null && previousPkg in targets
-                            else -> false
-                        }
-                    }
+                if (!hasProtectedApps && !hasAppTrigger) {
+                    delay(1500L)
+                    lastQueryTimeMs = System.currentTimeMillis() - 500L
+                    continue
                 }
+
+                lastQueryTimeMs = processNewUsageEvents(lastQueryTimeMs)
+                delay(120L)
             }
         }
     }
 
-    private fun queryCurrentForegroundApp(): String? {
+    private fun processNewUsageEvents(sinceMs: Long): Long {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val end = System.currentTimeMillis()
-        val start = end - 10_000L
-        val events = usm.queryEvents(start, end)
+        val now = System.currentTimeMillis()
+        val start = sinceMs.coerceAtLeast(now - 10_000L)
+        if (start >= now) return now
+
+        val events = usm.queryEvents(start, now)
         val event = UsageEvents.Event()
-        var latestPkg: String? = null
+        var newestTs = sinceMs
+
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
+            if (event.timeStamp > newestTs) {
+                newestTs = event.timeStamp
+            }
+            val pkg = event.packageName ?: continue
+            if (pkg in TRANSIENT_SYSTEM_PACKAGES) continue
+
             @Suppress("DEPRECATION")
             if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
                 event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
             ) {
-                val pkg = event.packageName
-                if (pkg != null && pkg != "com.android.systemui") {
-                    latestPkg = pkg
-                }
+                onForegroundPackageObserved(this@MacroForegroundService, pkg)
             }
         }
-        return latestPkg
+
+        return if (newestTs > sinceMs) newestTs + 1L else now - 150L
     }
 
     private fun createNotificationChannel() {
@@ -496,9 +497,58 @@ class MacroForegroundService : Service() {
         private const val NOTIFICATION_ID = 9001
         private const val ACTION_REFRESH_NOTIFICATION = "com.macroforge.REFRESH_NOTIFICATION"
 
+        private val TRANSIENT_SYSTEM_PACKAGES = setOf(
+            "com.android.systemui",
+            "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller"
+        )
+
+        private val fgLock = Any()
+
+        @Volatile
+        private var lastForegroundPackage: String? = null
+
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        fun clearForegroundPackage() {
+            synchronized(fgLock) {
+                lastForegroundPackage = null
+            }
+        }
+
+        fun onForegroundPackageObserved(context: Context, currentPkg: String) {
+            if (currentPkg.isBlank() || currentPkg in TRANSIENT_SYSTEM_PACKAGES) return
+            val previousPkg: String?
+            synchronized(fgLock) {
+                if (currentPkg == lastForegroundPackage) return
+                previousPkg = lastForegroundPackage
+                lastForegroundPackage = currentPkg
+            }
+
+            BankingModeManager.onForegroundAppChanged(context, currentPkg)
+
+            MacroEngine.dispatchTrigger(
+                context,
+                "trigger.app_launched",
+                extras = mapOf("fg_app" to currentPkg)
+            ) { node ->
+                val event = node.getString("event", "launched")
+                val targets = buildSet {
+                    addAll(node.getStringList("packageNames"))
+                    val single = node.getString("packageName").trim()
+                    if (single.isNotEmpty()) add(single)
+                }
+                when (event) {
+                    "launched" -> targets.isNotEmpty() && currentPkg in targets
+                    "closed" -> targets.isNotEmpty() && previousPkg != null && previousPkg in targets
+                    else -> false
+                }
+            }
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, MacroForegroundService::class.java)

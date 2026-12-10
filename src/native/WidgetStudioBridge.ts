@@ -31,7 +31,12 @@ export type WidgetTileType =
   | 'banking'
   | 'var_toggle'
   | 'var_inc'
-  | 'app';
+  | 'app'
+  | 'lock_screen'
+  | 'ringer_cycle'
+  | 'system_volume'
+  | 'music_volume'
+  | 'brightness';
 
 export interface WidgetTile {
   id: string;
@@ -50,6 +55,10 @@ export interface WidgetDesign {
   accentColor: string;
   cornerRadius?: number;
   showHeader?: boolean;
+  showTitle?: boolean;
+  showEditButton?: boolean;
+  showTileLabels?: boolean;
+  showTileSubLabels?: boolean;
   showBackdropPattern?: boolean;
   columns?: number; // 0 = Auto (dynamic by widget width), or 2..5
   autoFitRows?: boolean;

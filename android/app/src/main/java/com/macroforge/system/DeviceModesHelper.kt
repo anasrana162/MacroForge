@@ -4,6 +4,7 @@ import android.app.AutomaticZenRule
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,7 @@ import android.service.notification.Condition
 import android.service.notification.ZenPolicy
 import com.macroforge.MainActivity
 import com.macroforge.data.MacroDatabase
+import com.macroforge.widgets.MacroWidgetUpdater
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -184,13 +186,90 @@ object DeviceModesHelper {
                     targetId,
                     Condition(targetConditionUri, "Active via MacroForge", Condition.STATE_TRUE)
                 )
-                "Activated Android System Mode '$clean'"
+                val officeNote = if (clean.equals("Office", ignoreCase = true)) {
+                    applyOfficeAudioProfile(context, am)
+                } else {
+                    ""
+                }
+                "Activated Android System Mode '$clean'$officeNote"
             } else {
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-                "Switched to '$clean' (fallback DND priority)"
+                val officeNote = if (clean.equals("Office", ignoreCase = true)) {
+                    applyOfficeAudioProfile(context, am)
+                } else {
+                    ""
+                }
+                "Switched to '$clean' (fallback DND priority)$officeNote"
             }
         }.getOrElse { err ->
-            "Set MacroForge mode to '$clean' (Android Mode sync error: ${err.message})"
+            val officeNote = if (clean.equals("Office", ignoreCase = true)) {
+                applyOfficeAudioProfile(context, am)
+            } else {
+                ""
+            }
+            "Set MacroForge mode to '$clean'$officeNote (Android Mode sync error: ${err.message})"
+        }
+    }
+
+    /**
+     * Returns true when any Bluetooth handsfree, headset, earbuds, LE Audio, or car audio device
+     * is currently connected as an audio output (requires zero extra runtime permissions).
+     */
+    fun isBluetoothAudioConnected(context: Context): Boolean {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val outputs = runCatching { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }.getOrNull()
+            ?: return false
+        return outputs.any { dev ->
+            when (dev.type) {
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_HEARING_AID -> true
+                else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (
+                    dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                    )
+            }
+        }
+    }
+
+    /**
+     * Office Mode audio profile:
+     * - Sets Sound Mode to true Silent (using the AOSP ZenModeHelper workaround so it never sticks in Vibrate)
+     * - Sets Media (Music) volume to 0 ONLY when no Bluetooth handsfree/headset is connected
+     */
+    private fun applyOfficeAudioProfile(context: Context, am: AudioManager): String {
+        runCatching {
+            if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+                am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+            }
+            am.ringerMode = AudioManager.RINGER_MODE_SILENT
+        }
+        val btConnected = isBluetoothAudioConnected(context)
+        if (!btConnected) {
+            runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0) }
+        }
+        if (MacroWidgetUpdater.hasAnyPinnedWidgets(context)) {
+            runCatching { MacroWidgetUpdater.updateAllWidgets(context) }
+        }
+        return if (btConnected) {
+            " • Silent (BT handsfree connected — Media kept)"
+        } else {
+            " • Silent + Media 0%"
+        }
+    }
+
+    /**
+     * Called when a Bluetooth audio device disconnects while already in Office Mode:
+     * mutes phone speaker Media to 0 so audio never blasts at the office.
+     */
+    fun enforceOfficeMediaIfNoBluetooth(context: Context) {
+        val db = MacroDatabase.getInstance(context)
+        if (!db.getCurrentMode().equals("Office", ignoreCase = true)) return
+        if (isBluetoothAudioConnected(context)) return
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0) }
+        if (MacroWidgetUpdater.hasAnyPinnedWidgets(context)) {
+            runCatching { MacroWidgetUpdater.updateAllWidgets(context) }
         }
     }
 

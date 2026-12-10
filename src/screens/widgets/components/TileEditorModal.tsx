@@ -70,6 +70,20 @@ export const TileEditorModal: React.FC<TileEditorModalProps> = ({
     } else if (next === 'mode') {
       setLabel('Office Mode');
       setTarget('Office');
+    } else if (next === 'lock_screen') {
+      setLabel('Lock Screen');
+    } else if (next === 'ringer_cycle') {
+      setLabel('Sound Mode');
+      setTarget('cycle');
+    } else if (next === 'system_volume') {
+      setLabel('System Vol');
+      setTarget('cycle');
+    } else if (next === 'music_volume') {
+      setLabel('Music Vol');
+      setTarget('cycle');
+    } else if (next === 'brightness') {
+      setLabel('Brightness');
+      setTarget('cycle');
     }
   };
 
@@ -297,6 +311,80 @@ export const TileEditorModal: React.FC<TileEditorModalProps> = ({
                   autoCapitalize="none"
                   style={styles.input}
                 />
+              </>
+            ) : null}
+
+            {type === 'ringer_cycle' ? (
+              <>
+                <Text style={styles.label}>Bell Action</Text>
+                <View style={styles.chipWrap}>
+                  {[
+                    { value: 'cycle', label: 'Cycle (Sound → Vibrate → Silent)' },
+                    { value: 'full', label: 'Full Volume (100%)' },
+                    { value: 'vibrate', label: 'Vibrate Only' },
+                    { value: 'silent', label: 'Silent' },
+                  ].map((opt) => {
+                    const active = (target || 'cycle') === opt.value;
+                    return (
+                      <TouchableOpacity
+                        key={opt.value}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setTarget(opt.value)}>
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+
+            {type === 'system_volume' || type === 'music_volume' ? (
+              <>
+                <Text style={styles.label}>Tap Behavior</Text>
+                <View style={styles.chipWrap}>
+                  {[
+                    { value: 'cycle', label: 'Step Levels + Show Slider' },
+                    { value: 'slider', label: 'Open Android Volume Slider' },
+                  ].map((opt) => {
+                    const active = (target || 'cycle') === opt.value;
+                    return (
+                      <TouchableOpacity
+                        key={opt.value}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setTarget(opt.value)}>
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+
+            {type === 'brightness' ? (
+              <>
+                <Text style={styles.label}>Tap Behavior</Text>
+                <View style={styles.chipWrap}>
+                  {[
+                    { value: 'cycle', label: 'Cycle 15% → 45% → 75% → 100% → Auto' },
+                    { value: 'auto', label: 'Toggle Auto Brightness' },
+                  ].map((opt) => {
+                    const active = (target || 'cycle') === opt.value;
+                    return (
+                      <TouchableOpacity
+                        key={opt.value}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setTarget(opt.value)}>
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </>
             ) : null}
           </ScrollView>

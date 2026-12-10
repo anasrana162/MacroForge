@@ -7,7 +7,9 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -714,57 +716,69 @@ object WidgetCanvasRenderer {
             systemOverrides = mapOf("storage_free" to freeGb)
         )
 
-        // 1. Top HUD Header Row: glowing live dot + spaced title + right active mode capsule
-        val headerH = (h * 0.16f).coerceIn(26f, 48f)
-        val headerCy = padY + headerH * 0.5f
+        val showHeaderFlag = design.optBoolean("showHeader", true)
+        val showTitle = design.optBoolean("showTitle", true)
+        val showMode = design.optBoolean("showMode", true)
+        val showBatteryGauge = design.optBoolean("showBattery", true)
+        val hasHeader = showHeaderFlag && (showTitle || showMode)
 
-        val dotR = (headerH * 0.17f).coerceIn(4f, 7f)
-        val glowDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(85, Color.red(accent), Color.green(accent), Color.blue(accent))
-        }
         val coreDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
-        canvas.drawCircle(padX + dotR, headerCy, dotR * 1.9f, glowDot)
-        canvas.drawCircle(padX + dotR, headerCy, dotR, coreDot)
 
-        val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = fgColor
-            textSize = (headerH * 0.46f).coerceIn(13f, 22f)
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            letterSpacing = 0.10f
-        }
-        val hfm = headPaint.fontMetrics
-        canvas.drawText(title.take(24), padX + dotR * 3.6f, headerCy - (hfm.ascent + hfm.descent) / 2f, headPaint)
+        // 1. Optional Top HUD Header Row: glowing live dot + spaced title + right active mode capsule
+        val headerH = if (hasHeader) (h * 0.16f).coerceIn(26f, 48f) else 0f
+        if (hasHeader) {
+            val headerCy = padY + headerH * 0.5f
 
-        // Right-aligned live mode capsule pill
-        val badgeText = if (bankingOn) "BANKING" else currentMode.uppercase(Locale.US)
-        val badgeTxtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
-            textSize = (headerH * 0.40f).coerceIn(11f, 18f)
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            letterSpacing = 0.08f
-            textAlign = Paint.Align.CENTER
+            if (showTitle) {
+                val dotR = (headerH * 0.17f).coerceIn(4f, 7f)
+                val glowDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(85, Color.red(accent), Color.green(accent), Color.blue(accent))
+                }
+                canvas.drawCircle(padX + dotR, headerCy, dotR * 1.9f, glowDot)
+                canvas.drawCircle(padX + dotR, headerCy, dotR, coreDot)
+
+                val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = fgColor
+                    textSize = (headerH * 0.46f).coerceIn(13f, 22f)
+                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                    letterSpacing = 0.10f
+                }
+                val hfm = headPaint.fontMetrics
+                canvas.drawText(title.take(24), padX + dotR * 3.6f, headerCy - (hfm.ascent + hfm.descent) / 2f, headPaint)
+            }
+
+            if (showMode) {
+                val badgeText = if (bankingOn) "BANKING" else currentMode.uppercase(Locale.US)
+                val badgeTxtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent
+                    textSize = (headerH * 0.40f).coerceIn(11f, 18f)
+                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                    letterSpacing = 0.08f
+                    textAlign = Paint.Align.CENTER
+                }
+                val badgeW = (badgeTxtPaint.measureText(badgeText) + headerH * 0.9f).coerceAtMost(w * 0.34f)
+                val badgeH = headerH * 0.80f
+                val badgeRect = RectF(w - padX - badgeW, headerCy - badgeH / 2f, w - padX, headerCy + badgeH / 2f)
+                val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(if (light) 28 else 42, Color.red(accent), Color.green(accent), Color.blue(accent))
+                }
+                val badgeBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.6f
+                    color = Color.argb(120, Color.red(accent), Color.green(accent), Color.blue(accent))
+                }
+                canvas.drawRoundRect(badgeRect, badgeH / 2f, badgeH / 2f, badgeBg)
+                canvas.drawRoundRect(badgeRect, badgeH / 2f, badgeH / 2f, badgeBorder)
+                val bfm = badgeTxtPaint.fontMetrics
+                canvas.drawText(badgeText, badgeRect.centerX(), badgeRect.centerY() - (bfm.ascent + bfm.descent) / 2f, badgeTxtPaint)
+            }
         }
-        val badgeW = (badgeTxtPaint.measureText(badgeText) + headerH * 0.9f).coerceAtMost(w * 0.34f)
-        val badgeH = headerH * 0.80f
-        val badgeRect = RectF(w - padX - badgeW, headerCy - badgeH / 2f, w - padX, headerCy + badgeH / 2f)
-        val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(if (light) 28 else 42, Color.red(accent), Color.green(accent), Color.blue(accent))
-        }
-        val badgeBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1.6f
-            color = Color.argb(120, Color.red(accent), Color.green(accent), Color.blue(accent))
-        }
-        canvas.drawRoundRect(badgeRect, badgeH / 2f, badgeH / 2f, badgeBg)
-        canvas.drawRoundRect(badgeRect, badgeH / 2f, badgeH / 2f, badgeBorder)
-        val bfm = badgeTxtPaint.fontMetrics
-        canvas.drawText(badgeText, badgeRect.centerX(), badgeRect.centerY() - (bfm.ascent + bfm.descent) / 2f, badgeTxtPaint)
 
         // 2. Main Bento Body
-        val bodyTop = padY + headerH + (h * 0.045f)
+        val bodyTop = if (hasHeader) padY + headerH + (h * 0.045f) else padY
         val bodyBottom = h - padY
         val bodyH = (bodyBottom - bodyTop).coerceAtLeast(48f)
-        val showSideGauge = w >= h * 1.28f && batteryPct >= 0
+        val showSideGauge = showBatteryGauge && w >= h * 1.28f && batteryPct >= 0
         val colGap = w * 0.032f
         val gaugeW = if (showSideGauge) (w - padX * 2f) * 0.31f else 0f
         val leftAreaW = if (showSideGauge) (w - padX * 2f - gaugeW - colGap) else (w - padX * 2f)
@@ -946,6 +960,84 @@ object WidgetCanvasRenderer {
         val textW = paint.measureText(combined)
         val dotR = (paint.textSize * 0.24f).coerceIn(3.5f, 6.5f)
         canvas.drawCircle(w / 2f - textW / 2f - dotR * 2.5f, baselineY - dotR * 1.25f, dotR, dotPaint)
+    }
+
+    fun renderSliderTileBg(
+        width: Int,
+        height: Int,
+        percent: Int,
+        accent: Int,
+        light: Boolean,
+        hasRightPill: Boolean = false
+    ): Bitmap {
+        val w = width.coerceAtLeast(160)
+        val h = height.coerceAtLeast(64)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rect = RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f)
+        val radius = h * 0.34f
+
+        // 1. Clean dark/light frosted pill card (no full-height fill colliding with label text)
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (light) Color.argb(235, 236, 236, 244) else Color.argb(225, 22, 22, 28)
+        }
+        canvas.drawRoundRect(rect, radius, radius, cardPaint)
+
+        // 2. Full-width sleek horizontal slider track cleanly positioned along the bottom row
+        val padL = 20f
+        val padR = 20f
+        val trackH = (h * 0.13f).coerceIn(8f, 11f)
+        val trackY = h - 18f
+        val trackRect = RectF(padL, trackY - trackH / 2f, w - padR, trackY + trackH / 2f)
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (light) Color.argb(40, 0, 0, 0) else Color.argb(48, 255, 255, 255)
+        }
+        canvas.drawRoundRect(trackRect, trackH / 2f, trackH / 2f, trackPaint)
+
+        // 3. Glowing proportional fill + crisp circular thumb knob
+        val pct = percent.coerceIn(0, 100)
+        val trackW = (trackRect.right - trackRect.left).coerceAtLeast(10f)
+        val fillX = trackRect.left + trackW * (pct / 100f)
+        if (pct > 0) {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    trackRect.left,
+                    0f,
+                    fillX.coerceAtLeast(trackRect.left + 1f),
+                    0f,
+                    Color.argb(185, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    accent,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(
+                RectF(trackRect.left, trackRect.top, fillX.coerceAtLeast(trackRect.left + trackH), trackRect.bottom),
+                trackH / 2f,
+                trackH / 2f,
+                fillPaint
+            )
+        }
+
+        val thumbR = (trackH * 0.85f).coerceIn(6f, 9f)
+        val thumbGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(95, Color.red(accent), Color.green(accent), Color.blue(accent))
+        }
+        val thumbCx = fillX.coerceIn(trackRect.left + thumbR, trackRect.right - thumbR)
+        canvas.drawCircle(thumbCx, trackY, thumbR * 1.45f, thumbGlow)
+
+        val thumbCore = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+        }
+        canvas.drawCircle(thumbCx, trackY, thumbR, thumbCore)
+
+        // 4. Crisp outer card border
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.8f
+            color = if (light) Color.argb(38, 0, 0, 0) else Color.argb(52, 255, 255, 255)
+        }
+        canvas.drawRoundRect(rect, radius, radius, strokePaint)
+        return bmp
     }
 
     private fun readBatteryPercent(context: Context): Int {

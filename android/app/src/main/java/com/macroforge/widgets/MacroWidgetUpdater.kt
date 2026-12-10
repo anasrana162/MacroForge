@@ -8,8 +8,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.RemoteViews
 import com.macroforge.MainActivity
@@ -135,6 +137,12 @@ object MacroWidgetUpdater {
         val accent = WidgetCanvasRenderer.resolveAccentColor(context, accentHex)
         val light = WidgetCanvasRenderer.isLightTheme(theme)
         val showHeader = design.optBoolean("showHeader", true)
+        val showTitle = design.optBoolean("showTitle", true)
+        val showMode = design.optBoolean("showMode", true)
+        val showEditButton = design.optBoolean("showEditButton", true)
+        val showTileLabels = design.optBoolean("showTileLabels", true)
+        val showTileSubLabels = design.optBoolean("showTileSubLabels", true)
+        val headerVisible = showHeader && (showTitle || showMode || showEditButton)
         val showBackdropPattern = design.optBoolean("showBackdropPattern", true)
         val cornerRadius = design.optDouble("cornerRadius", 40.0).toFloat()
 
@@ -159,8 +167,13 @@ object MacroWidgetUpdater {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        if (showHeader) {
+        if (headerVisible) {
             views.setViewVisibility(R.id.widget_header, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_header_dot, if (showTitle) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_title, if (showTitle) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_status, if (showMode) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_edit_btn, if (showEditButton) View.VISIBLE else View.GONE)
+
             views.setInt(R.id.widget_header_dot, "setColorFilter", accent)
             views.setTextViewText(R.id.widget_title, design.optString("name", "CONTROL PANEL").uppercase())
             views.setTextColor(R.id.widget_title, if (light) Color.parseColor("#0B0B0F") else Color.WHITE)
@@ -172,6 +185,14 @@ object MacroWidgetUpdater {
             views.setTextColor(R.id.widget_edit_btn, if (light) Color.parseColor("#3F3F46") else Color.parseColor("#D4D4DC"))
             views.setOnClickPendingIntent(R.id.widget_edit_btn, editPi)
             views.setOnClickPendingIntent(R.id.widget_title, editPi)
+            val modeOpenTile = JSONObject().apply {
+                put("type", "system_screen")
+                put("target", "modes")
+            }
+            views.setOnClickPendingIntent(
+                R.id.widget_status,
+                buildTilePendingIntent(context, appWidgetId * 67 + 61, modeOpenTile)
+            )
         } else {
             views.setViewVisibility(R.id.widget_header, View.GONE)
         }
@@ -191,7 +212,7 @@ object MacroWidgetUpdater {
 
         // Dynamic max rows based on widget height when autoFitRows is enabled
         val autoFitRows = design.optBoolean("autoFitRows", true)
-        val headerH = if (showHeader) 28 else 0
+        val headerH = if (headerVisible) 28 else 0
         val usableH = (minHdp - headerH - 16).coerceAtLeast(48)
         val maxRows = if (autoFitRows) {
             (usableH / 56).coerceIn(1, 6)
@@ -237,6 +258,91 @@ object MacroWidgetUpdater {
             val rowRv = RemoteViews(context.packageName, R.layout.widget_panel_row)
             for ((tileIdx, tile) in rowItems) {
                 val rawSpan = tile.optInt("span", 1)
+                val label = tile.optString("label", "Tile ${tileIdx + 1}")
+                val type = tile.optString("type", "macro")
+                val target = tile.optString("target", "")
+                val isBrightnessSlider = type == "brightness"
+
+                if (isBrightnessSlider) {
+                    val isFull = rawSpan >= 2 || rowItems.size == 1
+                    val sliderLayout = if (isFull) {
+                        R.layout.widget_panel_tile_slider_full
+                    } else {
+                        R.layout.widget_panel_tile_slider_2x
+                    }
+                    val tileRv = RemoteViews(context.packageName, sliderLayout)
+                    val pct = resolveLiveSliderPercent(context, "brightness")
+                    val sliderBmp = WidgetCanvasRenderer.renderSliderTileBg(
+                        width = if (isFull) 440 else 240,
+                        height = 96,
+                        percent = pct,
+                        accent = accent,
+                        light = light,
+                        hasRightPill = isFull
+                    )
+                    tileRv.setImageViewBitmap(R.id.slider_bg, sliderBmp)
+                    tileRv.setImageViewResource(R.id.tile_icon, resolveTileIconRes(context, type))
+                    val fgColor = if (light) Color.parseColor("#0B0B0F") else Color.WHITE
+                    val subColor = if (light) Color.parseColor("#52525E") else Color.parseColor("#D4D4DC")
+                    tileRv.setInt(R.id.tile_icon, "setColorFilter", accent)
+                    tileRv.setTextViewText(R.id.tile_label, label)
+                    tileRv.setTextColor(R.id.tile_label, fgColor)
+                    tileRv.setViewVisibility(R.id.tile_label, if (showTileLabels) View.VISIBLE else View.GONE)
+                    // Always show live brightness percentage (never duplicate "Auto" next to the AUTO pill)
+                    tileRv.setTextViewText(R.id.tile_tag, "$pct%")
+                    tileRv.setTextColor(R.id.tile_tag, subColor)
+                    tileRv.setViewVisibility(R.id.tile_tag, if (showTileSubLabels) View.VISIBLE else View.GONE)
+
+                    // Wire 10 direct on-widget tap segments along the bottom slider track (ZERO popup!)
+                    val segIds = intArrayOf(
+                        R.id.slider_seg_0,
+                        R.id.slider_seg_1,
+                        R.id.slider_seg_2,
+                        R.id.slider_seg_3,
+                        R.id.slider_seg_4,
+                        R.id.slider_seg_5,
+                        R.id.slider_seg_6,
+                        R.id.slider_seg_7,
+                        R.id.slider_seg_8,
+                        R.id.slider_seg_9
+                    )
+                    val levels = intArrayOf(5, 15, 25, 35, 45, 55, 65, 75, 85, 100)
+                    for (s in segIds.indices) {
+                        val segTile = JSONObject(tile.toString()).apply {
+                            put("target", levels[s].toString())
+                        }
+                        tileRv.setOnClickPendingIntent(
+                            segIds[s],
+                            buildTilePendingIntent(context, appWidgetId * 313 + tileIdx * 17 + s, segTile)
+                        )
+                    }
+
+                    if (isFull) {
+                        val isAuto = isAutoBrightnessEnabled(context)
+                        tileRv.setViewVisibility(R.id.slider_auto_pill, View.VISIBLE)
+                        tileRv.setTextViewText(R.id.slider_auto_pill, "AUTO")
+                        if (isAuto) {
+                            tileRv.setInt(R.id.slider_auto_pill, "setBackgroundResource", R.drawable.widget_tile_active)
+                            tileRv.setTextColor(R.id.slider_auto_pill, Color.WHITE)
+                        } else {
+                            tileRv.setInt(
+                                R.id.slider_auto_pill,
+                                "setBackgroundResource",
+                                if (light) R.drawable.widget_icon_badge_light else R.drawable.widget_icon_badge_dark
+                            )
+                            tileRv.setTextColor(R.id.slider_auto_pill, subColor)
+                        }
+                        val autoTile = JSONObject(tile.toString()).apply { put("target", "auto") }
+                        tileRv.setOnClickPendingIntent(
+                            R.id.slider_auto_pill,
+                            buildTilePendingIntent(context, appWidgetId * 313 + tileIdx * 17 + 15, autoTile)
+                        )
+                    }
+
+                    rowRv.addView(R.id.row_root, tileRv)
+                    continue
+                }
+
                 val layoutRes = when {
                     rawSpan >= 4 -> R.layout.widget_panel_tile_full
                     rawSpan == 2 || colsPerRow <= 2 -> R.layout.widget_panel_tile_2x
@@ -244,21 +350,26 @@ object MacroWidgetUpdater {
                 }
                 val tileRv = RemoteViews(context.packageName, layoutRes)
 
-                val label = tile.optString("label", "Tile ${tileIdx + 1}")
-                val type = tile.optString("type", "macro")
-                val target = tile.optString("target", "")
-                val isActive = isTileLiveActive(db, currentMode, bankingOn, type, target)
-                val tagText = if (isActive) "Active" else resolveTileBadge(db, type, target)
+                val isActive = isTileLiveActive(context, db, currentMode, bankingOn, type, target)
+                val tagText = if (isActive && type != "ringer_cycle") {
+                    "Active"
+                } else {
+                    resolveTileBadge(context, db, type, target)
+                }
                 val onAccentFg = if (isLightColor(accent)) Color.parseColor("#0B0B0F") else Color.WHITE
                 val onAccentSub = if (isLightColor(accent)) Color.parseColor("#3F3F46") else Color.parseColor("#E6FFFFFF")
 
-                tileRv.setImageViewResource(R.id.tile_icon, resolveTileIconRes(type))
+                tileRv.setImageViewResource(R.id.tile_icon, resolveTileIconRes(context, type))
                 tileRv.setTextViewText(R.id.tile_tag, tagText)
                 tileRv.setViewVisibility(
                     R.id.tile_tag,
-                    if (layoutRes == R.layout.widget_panel_tile_1x) View.GONE else View.VISIBLE
+                    if (layoutRes == R.layout.widget_panel_tile_1x || !showTileSubLabels) View.GONE else View.VISIBLE
                 )
                 tileRv.setTextViewText(R.id.tile_label, label)
+                tileRv.setViewVisibility(
+                    R.id.tile_label,
+                    if (showTileLabels) View.VISIBLE else View.GONE
+                )
 
                 if (isActive) {
                     tileRv.setImageViewResource(R.id.tile_bg, R.drawable.widget_tile_surface_solid)
@@ -319,21 +430,101 @@ object MacroWidgetUpdater {
         val effectiveHdp = if (tileCount > 0) (minHdp - 42).coerceAtLeast(70) else minHdp
         val (bmpW, bmpH) = computeBitmapSize(minWdp, effectiveHdp)
 
-        val views = RemoteViews(context.packageName, R.layout.widget_clock)
+        val isTelemetry = design.optString("kind", "clock") == "status"
+        val views = RemoteViews(
+            context.packageName,
+            if (isTelemetry) R.layout.widget_telemetry else R.layout.widget_clock
+        )
         val clockBmp = WidgetCanvasRenderer.renderClockOrStatusWidget(
             context, design, width = bmpW, height = bmpH
         )
         views.setImageViewBitmap(R.id.clock_canvas, clockBmp)
 
-        val tapTile = JSONObject().apply {
-            put("type", design.optString("tapActionType", "clock_app"))
-            put("target", design.optString("tapActionTarget", ""))
-            put("extra", design.optString("tapActionExtra", ""))
+        if (isTelemetry) {
+            val showHeaderFlag = design.optBoolean("showHeader", true)
+            val showTitle = design.optBoolean("showTitle", true)
+            val showMode = design.optBoolean("showMode", true)
+            val showBatteryGauge = design.optBoolean("showBattery", true)
+            val hasHeader = showHeaderFlag && (showTitle || showMode)
+            val showSideGauge = showBatteryGauge && bmpW >= bmpH * 1.28f
+
+            views.setViewVisibility(R.id.telemetry_header_zone, if (hasHeader) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.telemetry_mode_hit, if (showMode) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.telemetry_battery_hit, if (showSideGauge) View.VISIBLE else View.GONE)
+
+            val editIntent = Intent(context, com.macroforge.WidgetConfigureActivity::class.java).apply {
+                action = "com.macroforge.EDIT_WIDGET_$appWidgetId"
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val editPi = PendingIntent.getActivity(
+                context,
+                ("edit_tel_$appWidgetId").hashCode(),
+                editIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.telemetry_title_hit, editPi)
+
+            views.setOnClickPendingIntent(
+                R.id.telemetry_mode_hit,
+                buildTilePendingIntent(
+                    context,
+                    appWidgetId * 71 + 81,
+                    JSONObject().apply { put("type", "system_screen"); put("target", "modes") }
+                )
+            )
+            views.setOnClickPendingIntent(
+                R.id.telemetry_battery_hit,
+                buildTilePendingIntent(
+                    context,
+                    appWidgetId * 71 + 82,
+                    JSONObject().apply { put("type", "system_screen"); put("target", "battery") }
+                )
+            )
+
+            val template = design.optString(
+                "magicTemplate",
+                "Mode: [mode] • [battery]%\nWi-Fi: [wifi_ssid]\nStorage Free: [storage_free]"
+            )
+            val lines = template.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.take(3)
+            val rowIds = intArrayOf(R.id.telemetry_row_0, R.id.telemetry_row_1, R.id.telemetry_row_2)
+            for (idx in rowIds.indices) {
+                if (idx >= lines.size) {
+                    views.setViewVisibility(rowIds[idx], View.GONE)
+                    continue
+                }
+                views.setViewVisibility(rowIds[idx], View.VISIBLE)
+                val lineLower = lines[idx].lowercase()
+                val targetScreen = when {
+                    lineLower.contains("wifi") || lineLower.contains("wi-fi") || lineLower.contains("ssid") || lineLower.contains("network") -> "wifi"
+                    lineLower.contains("storage") || lineLower.contains("free") || lineLower.contains("gb") || lineLower.contains("disk") -> "storage"
+                    lineLower.contains("mode") || lineLower.contains("dnd") || lineLower.contains("office") || lineLower.contains("banking") -> "modes"
+                    lineLower.contains("battery") || lineLower.contains("pwr") || lineLower.contains("charge") -> "battery"
+                    else -> "open_app"
+                }
+                views.setOnClickPendingIntent(
+                    rowIds[idx],
+                    buildTilePendingIntent(
+                        context,
+                        appWidgetId * 71 + 85 + idx,
+                        JSONObject().apply {
+                            put("type", if (targetScreen == "open_app") "open_app" else "system_screen")
+                            put("target", targetScreen)
+                        }
+                    )
+                )
+            }
+        } else {
+            val tapTile = JSONObject().apply {
+                put("type", design.optString("tapActionType", "clock_app"))
+                put("target", design.optString("tapActionTarget", ""))
+                put("extra", design.optString("tapActionExtra", ""))
+            }
+            views.setOnClickPendingIntent(
+                R.id.clock_canvas,
+                buildTilePendingIntent(context, appWidgetId * 71 + 99, tapTile)
+            )
         }
-        views.setOnClickPendingIntent(
-            R.id.clock_canvas,
-            buildTilePendingIntent(context, appWidgetId * 71 + 99, tapTile)
-        )
 
         val currentMode = db.getCurrentMode()
         val bankingOn = BankingModeManager.isBankingModeActive(context)
@@ -350,7 +541,7 @@ object MacroWidgetUpdater {
                 val label = tile.optString("label", "Action")
                 val type = tile.optString("type", "macro")
                 val target = tile.optString("target", "")
-                val isActive = isTileLiveActive(db, currentMode, bankingOn, type, target)
+                val isActive = isTileLiveActive(context, db, currentMode, bankingOn, type, target)
 
                 views.setTextViewText(CLOCK_BTN_IDS[i], label)
                 val bgRes = when {
@@ -615,6 +806,7 @@ object MacroWidgetUpdater {
     }
 
     private fun isTileLiveActive(
+        context: Context,
         db: MacroDatabase,
         currentMode: String,
         bankingOn: Boolean,
@@ -625,6 +817,14 @@ object MacroWidgetUpdater {
             "mode" -> currentMode.equals(target, ignoreCase = true)
             "banking" -> bankingOn
             "var_toggle" -> db.getVariable(target)?.value.equals("true", ignoreCase = true)
+            "ringer_cycle" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                when (target.lowercase()) {
+                    "vibrate" -> am.ringerMode == AudioManager.RINGER_MODE_VIBRATE
+                    "silent" -> am.ringerMode == AudioManager.RINGER_MODE_SILENT
+                    else -> am.ringerMode == AudioManager.RINGER_MODE_NORMAL
+                }
+            }
             else -> false
         }
     }
@@ -634,7 +834,35 @@ object MacroWidgetUpdater {
         return luminance > 0.72
     }
 
-    private fun resolveTileIconRes(type: String): Int {
+    private fun isAutoBrightnessEnabled(context: Context): Boolean {
+        return Settings.System.getInt(
+            context.contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS_MODE,
+            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+        ) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+    }
+
+    private fun resolveLiveSliderPercent(context: Context, type: String): Int {
+        return when (type) {
+            "system_volume" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_RING).coerceAtLeast(1)
+                ((am.getStreamVolume(AudioManager.STREAM_RING) * 100) / max).coerceIn(0, 100)
+            }
+            "music_volume" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                ((am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100) / max).coerceIn(0, 100)
+            }
+            "brightness" -> {
+                val cur = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+                ((cur * 100) / 255).coerceIn(0, 100)
+            }
+            else -> 0
+        }
+    }
+
+    private fun resolveTileIconRes(context: Context, type: String): Int {
         return when (type) {
             "mode" -> R.drawable.ic_wt_mode
             "folder" -> R.drawable.ic_wt_folder
@@ -644,11 +872,35 @@ object MacroWidgetUpdater {
             "var_toggle" -> R.drawable.ic_wt_toggle
             "var_inc" -> R.drawable.ic_wt_plus
             "app" -> R.drawable.ic_wt_app
+            "lock_screen" -> R.drawable.ic_wt_lock
+            "ringer_cycle" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                when (am.ringerMode) {
+                    AudioManager.RINGER_MODE_VIBRATE -> R.drawable.ic_wt_vibrate
+                    AudioManager.RINGER_MODE_SILENT -> R.drawable.ic_wt_bell_off
+                    else -> R.drawable.ic_wt_bell
+                }
+            }
+            "system_volume" -> {
+                if (resolveLiveSliderPercent(context, "system_volume") <= 0) {
+                    R.drawable.ic_wt_volume_mute
+                } else {
+                    R.drawable.ic_wt_volume
+                }
+            }
+            "music_volume" -> {
+                if (resolveLiveSliderPercent(context, "music_volume") <= 0) {
+                    R.drawable.ic_wt_volume_mute
+                } else {
+                    R.drawable.ic_wt_music
+                }
+            }
+            "brightness" -> R.drawable.ic_wt_sun
             else -> R.drawable.ic_wt_bolt
         }
     }
 
-    private fun resolveTileBadge(db: MacroDatabase, type: String, target: String): String {
+    private fun resolveTileBadge(context: Context, db: MacroDatabase, type: String, target: String): String {
         return when (type) {
             "macro" -> "Macro"
             "folder" -> "Folder"
@@ -662,6 +914,41 @@ object MacroWidgetUpdater {
             }
             "var_inc" -> db.getVariable(target)?.value?.ifBlank { "0" } ?: "0"
             "app" -> "App"
+            "lock_screen" -> "Lock"
+            "ringer_cycle" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                when (am.ringerMode) {
+                    AudioManager.RINGER_MODE_SILENT -> "Silent"
+                    AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                    else -> "Sound"
+                }
+            }
+            "system_volume" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_RING).coerceAtLeast(1)
+                val pct = (am.getStreamVolume(AudioManager.STREAM_RING) * 100) / max
+                if (pct <= 0) "Mute" else "$pct%"
+            }
+            "music_volume" -> {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val pct = (am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100) / max
+                if (pct <= 0) "Mute" else "$pct%"
+            }
+            "brightness" -> {
+                val resolver = context.contentResolver
+                val isAuto = Settings.System.getInt(
+                    resolver,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                ) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                if (isAuto) {
+                    "Auto"
+                } else {
+                    val cur = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+                    "${((cur * 100) / 255).coerceIn(1, 100)}%"
+                }
+            }
             else -> "Action"
         }
     }

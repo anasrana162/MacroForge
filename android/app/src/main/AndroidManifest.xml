@@ -99,6 +99,14 @@
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:exported="false" />
 
+      <activity
+        android:name=".widgets.BrightnessOverlayActivity"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:excludeFromRecents="true"
+        android:noHistory="true"
+        android:taskAffinity=""
+        android:exported="false" />
+
       <provider
         android:name="androidx.core.content.FileProvider"
         android:authorities="${applicationId}.fileprovider"

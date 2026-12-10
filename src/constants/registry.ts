@@ -393,23 +393,34 @@ export const TRIGGER_DESCRIPTORS: ComponentDescriptor[] = [
   {
     type: 'trigger.shake_device',
     kind: 'trigger',
-    title: 'Shake Device',
-    subtitle: 'Accelerometer gesture trigger (only active when enabled)',
+    title: 'Shake / Chop-Chop Device',
+    subtitle: 'Motorola-style Chop-Chop or multi-shake accelerometer gesture',
     category: 'Sensors',
     fields: [
       {
+        key: 'style',
+        label: 'Gesture Style',
+        type: 'select',
+        defaultValue: 'chop_chop',
+        options: [
+          { label: 'Chop-Chop (Motorola — 2 quick chops)', value: 'chop_chop' },
+          { label: 'Any Shake (Back-and-forth)', value: 'any' },
+        ],
+      },
+      {
         key: 'sensitivity',
-        label: 'Shake Sensitivity',
+        label: 'Sensitivity',
         type: 'select',
         defaultValue: 'medium',
         options: [
           { label: 'High (Easy)', value: 'high' },
           { label: 'Medium', value: 'medium' },
-          { label: 'Low (Hard Shake)', value: 'low' },
+          { label: 'Low (Firm)', value: 'low' },
         ],
       },
     ],
-    summarize: (c) => `Shake (${String(c.sensitivity ?? 'medium')})`,
+    summarize: (c) =>
+      `${String(c.style ?? 'chop_chop') === 'chop_chop' ? 'Chop-Chop' : 'Shake'} (${String(c.sensitivity ?? 'medium')})`,
   },
   {
     type: 'trigger.flip_device',
@@ -664,17 +675,19 @@ export const ACTION_DESCRIPTORS: ComponentDescriptor[] = [
   {
     type: 'action.set_ringer_mode',
     kind: 'action',
-    title: 'Ringer & Do Not Disturb',
-    subtitle: 'Switch between Normal, Vibrate, Silent, or DND',
+    title: 'Ringer & Sound Mode (Bell Toggle)',
+    subtitle: 'Cycle Sound/Vibrate/Silent like the bell button, or set Full Volume / DND',
     category: 'Volume & Audio',
     requiresPermission: 'dndAccess',
     fields: [
       {
         key: 'mode',
-        label: 'Mode',
+        label: 'Sound Mode',
         type: 'select',
-        defaultValue: 'vibrate',
+        defaultValue: 'cycle',
         options: [
+          { label: 'Cycle Bell (Sound → Vibrate → Silent)', value: 'cycle' },
+          { label: 'Full Volume (Calls & Notifications 100%)', value: 'full' },
           { label: 'Normal (Sound On)', value: 'normal' },
           { label: 'Vibrate Only', value: 'vibrate' },
           { label: 'Silent', value: 'silent' },
@@ -683,7 +696,22 @@ export const ACTION_DESCRIPTORS: ComponentDescriptor[] = [
         ],
       },
     ],
-    summarize: (c) => `Mode: ${String(c.mode ?? 'vibrate')}`,
+    summarize: (c) => {
+      const m = String(c.mode ?? 'cycle');
+      if (m === 'cycle') return 'Cycle Bell (Sound/Vibrate/Silent)';
+      if (m === 'full') return 'Full Volume (100%)';
+      return `Mode: ${m}`;
+    },
+  },
+  {
+    type: 'action.lock_screen',
+    kind: 'action',
+    title: 'Lock Screen',
+    subtitle: 'Immediately lock the device screen (preserves fingerprint/face unlock)',
+    category: 'Device Actions',
+    requiresPermission: 'accessibility',
+    fields: [],
+    summarize: () => 'Lock Screen',
   },
   {
     type: 'action.set_brightness',

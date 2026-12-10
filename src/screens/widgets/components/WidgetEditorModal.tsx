@@ -221,20 +221,38 @@ export const WidgetEditorModal: React.FC<WidgetEditorModalProps> = ({
 
             {draft.kind === 'control_panel' ? (
               <View style={styles.panelOverlay}>
-                {draft.showHeader !== false ? (
+                {draft.showHeader !== false &&
+                (draft.showTitle !== false ||
+                  draft.showMode !== false ||
+                  draft.showEditButton !== false) ? (
                   <View style={styles.panelHeaderRow}>
                     <View style={styles.panelHeaderLeft}>
-                      <View style={[styles.headerDot, { backgroundColor: resolvedAccent }]} />
-                      <Text
-                        style={[
-                          styles.panelHeaderTitle,
-                          { color: isLight ? colors.onAction : colors.text },
-                        ]}
-                        numberOfLines={1}>
-                        {(draft.name || 'CONTROL PANEL').toUpperCase()}
-                      </Text>
+                      {draft.showTitle !== false ? (
+                        <>
+                          <View style={[styles.headerDot, { backgroundColor: resolvedAccent }]} />
+                          <Text
+                            style={[
+                              styles.panelHeaderTitle,
+                              { color: isLight ? colors.onAction : colors.text },
+                            ]}
+                            numberOfLines={1}>
+                            {(draft.name || 'CONTROL PANEL').toUpperCase()}
+                          </Text>
+                        </>
+                      ) : null}
                     </View>
-                    <Text style={[styles.panelHeaderStatus, { color: resolvedAccent }]}>LIVE</Text>
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                      {draft.showMode !== false ? (
+                        <Text style={[styles.panelHeaderStatus, { color: resolvedAccent }]}>
+                          MODE
+                        </Text>
+                      ) : null}
+                      {draft.showEditButton !== false ? (
+                        <Text style={[styles.panelHeaderStatus, { color: colors.textSecondary }]}>
+                          EDIT
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                 ) : null}
                 <View style={styles.panelRowsWrap}>
@@ -243,7 +261,9 @@ export const WidgetEditorModal: React.FC<WidgetEditorModalProps> = ({
                       {rowTiles.map((t, tIdx) => {
                         const rawSpan = t.span ?? 1;
                         const weight = rawSpan >= 4 ? previewCols : rawSpan;
-                        const showSub = rawSpan >= 2 || previewCols <= 2;
+                        const showSub =
+                          (rawSpan >= 2 || previewCols <= 2) && draft.showTileSubLabels !== false;
+                        const showMainLabel = draft.showTileLabels !== false;
                         const isSampleActive = rIdx === 0 && tIdx === 0;
                         return (
                           <View
@@ -274,36 +294,40 @@ export const WidgetEditorModal: React.FC<WidgetEditorModalProps> = ({
                                 ]}
                               />
                             </View>
-                            <View style={styles.previewTextCol}>
-                              <Text
-                                style={[
-                                  styles.previewTileLabel,
-                                  {
-                                    color: isSampleActive
-                                      ? colors.textInverse
-                                      : isLight
-                                      ? colors.onAction
-                                      : colors.text,
-                                  },
-                                ]}
-                                numberOfLines={1}>
-                                {t.label}
-                              </Text>
-                              {showSub ? (
-                                <Text
-                                  style={[
-                                    styles.previewTileTag,
-                                    {
-                                      color: isSampleActive
-                                        ? colors.textInverse
-                                        : colors.textMuted,
-                                    },
-                                  ]}
-                                  numberOfLines={1}>
-                                  {isSampleActive ? 'Active' : t.type.replace('_', ' ')}
-                                </Text>
-                              ) : null}
-                            </View>
+                            {showMainLabel || showSub ? (
+                              <View style={styles.previewTextCol}>
+                                {showMainLabel ? (
+                                  <Text
+                                    style={[
+                                      styles.previewTileLabel,
+                                      {
+                                        color: isSampleActive
+                                          ? colors.textInverse
+                                          : isLight
+                                          ? colors.onAction
+                                          : colors.text,
+                                      },
+                                    ]}
+                                    numberOfLines={1}>
+                                    {t.label}
+                                  </Text>
+                                ) : null}
+                                {showSub ? (
+                                  <Text
+                                    style={[
+                                      styles.previewTileTag,
+                                      {
+                                        color: isSampleActive
+                                          ? colors.textInverse
+                                          : colors.textMuted,
+                                      },
+                                    ]}
+                                    numberOfLines={1}>
+                                    {isSampleActive ? 'Active' : t.type.replace('_', ' ')}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            ) : null}
                           </View>
                         );
                       })}

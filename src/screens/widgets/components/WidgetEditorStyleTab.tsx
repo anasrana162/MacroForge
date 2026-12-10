@@ -119,15 +119,94 @@ export const WidgetEditorStyleTab: React.FC<WidgetEditorStyleTabProps> = ({
 
           <View style={styles.inlineDivider}>
             <ToggleRow
-              label="Show Header & EDIT Chip"
-              value={draft.showHeader !== false}
-              onChange={(v) => onUpdate('showHeader', v)}
-            />
-            <ToggleRow
               label="Dynamic Resize Rows"
               subtitle="Resizing taller reveals more tiles"
               value={draft.autoFitRows !== false}
               onChange={(v) => onUpdate('autoFitRows', v)}
+              isLast
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {draft.kind === 'control_panel' ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Visibility (Show / Hide)</Text>
+          <View style={styles.toggleGroup}>
+            <ToggleRow
+              label="Show Header Bar"
+              subtitle="Hide entire top row for maximum tile space"
+              value={draft.showHeader !== false}
+              onChange={(v) => onUpdate('showHeader', v)}
+            />
+            {draft.showHeader !== false ? (
+              <>
+                <ToggleRow
+                  label="Show Widget Title"
+                  subtitle="Title label & status dot on top left"
+                  value={draft.showTitle !== false}
+                  onChange={(v) => onUpdate('showTitle', v)}
+                />
+                <ToggleRow
+                  label="Show Mode Pill"
+                  subtitle="Active mode badge (e.g. OFFICE / STANDARD)"
+                  value={draft.showMode !== false}
+                  onChange={(v) => onUpdate('showMode', v)}
+                />
+                <ToggleRow
+                  label="Show EDIT Button"
+                  subtitle="Quick-edit shortcut in top right"
+                  value={draft.showEditButton !== false}
+                  onChange={(v) => onUpdate('showEditButton', v)}
+                />
+              </>
+            ) : null}
+            <ToggleRow
+              label="Show Tile Labels"
+              subtitle="Main text label inside each button"
+              value={draft.showTileLabels !== false}
+              onChange={(v) => onUpdate('showTileLabels', v)}
+            />
+            <ToggleRow
+              label="Show Tile Sub-Labels"
+              subtitle="Secondary status/value below label"
+              value={draft.showTileSubLabels !== false}
+              onChange={(v) => onUpdate('showTileSubLabels', v)}
+              isLast
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {draft.kind === 'status' ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Telemetry Display (Show / Hide)</Text>
+          <View style={styles.toggleGroup}>
+            <ToggleRow
+              label="Show Header Bar"
+              subtitle="Hide top bar so metric cards fill the widget"
+              value={draft.showHeader !== false}
+              onChange={(v) => onUpdate('showHeader', v)}
+            />
+            {draft.showHeader !== false ? (
+              <>
+                <ToggleRow
+                  label="Show Widget Title"
+                  value={draft.showTitle !== false}
+                  onChange={(v) => onUpdate('showTitle', v)}
+                />
+                <ToggleRow
+                  label="Show Active Mode Pill"
+                  value={draft.showMode !== false}
+                  onChange={(v) => onUpdate('showMode', v)}
+                />
+              </>
+            ) : null}
+            <ToggleRow
+              label="Show Battery Ring Gauge"
+              subtitle="Circular PWR ring on the right side"
+              value={draft.showBattery !== false}
+              onChange={(v) => onUpdate('showBattery', v)}
               isLast
             />
           </View>

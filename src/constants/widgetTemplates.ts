@@ -37,6 +37,11 @@ export const WIDGET_ACCENTS: { label: string; hex: string }[] = [
 ];
 
 export const TILE_TYPE_OPTIONS: { type: WidgetTileType; label: string; badge: string }[] = [
+  { type: 'lock_screen', label: 'Lock Screen', badge: 'LOCK' },
+  { type: 'ringer_cycle', label: 'Sound / Vibrate / Silent', badge: 'BELL' },
+  { type: 'system_volume', label: 'System / Ring Volume', badge: 'RING' },
+  { type: 'music_volume', label: 'Music / Media Volume', badge: 'MEDIA' },
+  { type: 'brightness', label: 'Screen Brightness', badge: 'SUN' },
   { type: 'macro', label: 'Run Macro', badge: 'MACRO' },
   { type: 'folder', label: 'Open Folder', badge: 'DIR' },
   { type: 'file_manager', label: 'File Manager', badge: 'FILES' },
@@ -64,6 +69,27 @@ export function makeWidgetId(): string {
 
 export function createTemplateDesigns(): { tag: string; subtitle: string; design: () => WidgetDesign }[] {
   return [
+    {
+      tag: 'QUICK',
+      subtitle: 'Lock, Sound Bell, Ring Vol, Music Vol & Brightness',
+      design: () => ({
+        id: makeWidgetId(),
+        name: 'Quick Controls',
+        kind: 'control_panel',
+        theme: 'obsidian',
+        accentColor: '#EF233C',
+        cornerRadius: 40,
+        showHeader: true,
+        columns: 2,
+        tiles: [
+          { id: 'q1', label: 'Lock Screen', type: 'lock_screen', target: '', span: 1 },
+          { id: 'q2', label: 'Sound Mode', type: 'ringer_cycle', target: 'cycle', span: 1 },
+          { id: 'q3', label: 'System Vol', type: 'system_volume', target: 'cycle', span: 1 },
+          { id: 'q4', label: 'Music Vol', type: 'music_volume', target: 'cycle', span: 1 },
+          { id: 'q5', label: 'Brightness', type: 'brightness', target: 'cycle', span: 2 },
+        ],
+      }),
+    },
     {
       tag: 'PANEL',
       subtitle: 'Modes, Files, Dev Options & Nav Bar',

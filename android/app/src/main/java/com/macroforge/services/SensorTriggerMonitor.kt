@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import com.macroforge.data.MacroDatabase
 import com.macroforge.engine.MacroEngine
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -20,22 +21,46 @@ class SensorTriggerMonitor(private val context: Context) : SensorEventListener {
     private var proxActive = false
 
     private var lastShakeAt = 0L
+    private var lastChopAt = 0L
     private var lastFaceDown: Boolean? = null
     private var lastProxNear: Boolean? = null
+
+    // Gravity low-pass filter
+    private var gravityInitialized = false
+    private var gravX = 0f
+    private var gravY = 0f
+    private var gravZ = 0f
+
+    // Multi-oscillation Any-Shake state (rejects single back taps / desk drops)
+    private var shakeCount = 0
+    private var shakeFirstPeakAt = 0L
+    private var shakeLastPeakAt = 0L
+    private var lastPeakX = 0f
+    private var lastPeakY = 0f
+    private var lastPeakZ = 0f
+    private var shakeMaxLinearG = 0.0
+
+    // Motorola Chop-Chop state (2 sharp lateral chops: + -> - -> + -> -, rejects Z-axis back taps)
+    private var chopPhases = 0
+    private var chopFirstAt = 0L
+    private var chopLastPhaseAt = 0L
+    private var chopAxis = 0 // 0 = X (classic karate chop), 1 = Y (vertical chop)
+    private var chopLastSign = 0
+    private var chopMaxLinearG = 0.0
 
     fun syncWithMacros() {
         val db = MacroDatabase.getInstance(context)
         val enabled = if (db.isEngineEnabled()) db.getEnabledMacros() else emptyList()
         val triggers = enabled.flatMap { it.triggers }.filter { it.enabled }
 
-        val needAccel = triggers.any {
-            it.type == "trigger.shake_device" || it.type == "trigger.flip_device"
-        }
+        val needShake = triggers.any { it.type == "trigger.shake_device" }
+        val needAccel = needShake || triggers.any { it.type == "trigger.flip_device" }
         val needProx = triggers.any { it.type == "trigger.proximity" }
 
         if (needAccel && !accelActive) {
             sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensor ->
-                sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+                val delay = if (needShake) SensorManager.SENSOR_DELAY_GAME else SensorManager.SENSOR_DELAY_UI
+                sensorManager.registerListener(this, sensor, delay)
                 accelActive = true
             }
         } else if (!needAccel && accelActive) {
@@ -44,6 +69,7 @@ class SensorTriggerMonitor(private val context: Context) : SensorEventListener {
             }
             accelActive = false
             lastFaceDown = null
+            resetShakeState()
         }
 
         if (needProx && !proxActive) {
@@ -67,7 +93,21 @@ class SensorTriggerMonitor(private val context: Context) : SensorEventListener {
             proxActive = false
             lastFaceDown = null
             lastProxNear = null
+            resetShakeState()
         }
+    }
+
+    private fun resetShakeState() {
+        gravityInitialized = false
+        shakeCount = 0
+        shakeFirstPeakAt = 0L
+        shakeLastPeakAt = 0L
+        shakeMaxLinearG = 0.0
+        chopPhases = 0
+        chopFirstAt = 0L
+        chopLastPhaseAt = 0L
+        chopLastSign = 0
+        chopMaxLinearG = 0.0
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -84,18 +124,125 @@ class SensorTriggerMonitor(private val context: Context) : SensorEventListener {
         val y = values[1]
         val z = values[2]
 
-        // 1. Shake detection (g-force magnitude)
-        val gForce = sqrt((x * x + y * y + z * z).toDouble()) / SensorManager.GRAVITY_EARTH
+        // 1. Multi-oscillation shake detection (high-pass linear acceleration + direction reversal)
+        // Rejects single sharp taps on the back of the phone or setting it down on a table.
+        if (!gravityInitialized) {
+            gravX = x
+            gravY = y
+            gravZ = z
+            gravityInitialized = true
+        } else {
+            val alpha = 0.80f
+            gravX = alpha * gravX + (1f - alpha) * x
+            gravY = alpha * gravY + (1f - alpha) * y
+            gravZ = alpha * gravZ + (1f - alpha) * z
+        }
+        val linX = x - gravX
+        val linY = y - gravY
+        val linZ = z - gravZ
+        val linearG = sqrt((linX * linX + linY * linY + linZ * linZ).toDouble()) / SensorManager.GRAVITY_EARTH
         val now = System.currentTimeMillis()
-        if (gForce > 1.85 && now - lastShakeAt > 1500L) {
-            lastShakeAt = now
-            MacroEngine.dispatchTrigger(context, "trigger.shake_device") { node ->
-                val threshold = when (node.getString("sensitivity", "medium").lowercase()) {
-                    "high" -> 1.85
-                    "low" -> 2.7
-                    else -> 2.25
+
+        // 1A. Motorola-style Chop-Chop detection (2 crisp chops along X or Y axis, rejecting Z back-taps)
+        val absX = abs(linX)
+        val absY = abs(linY)
+        val absZ = abs(linZ)
+        val lateralG = sqrt((linX * linX + linY * linY).toDouble()) / SensorManager.GRAVITY_EARTH
+        val isLateralDominant = lateralG * SensorManager.GRAVITY_EARTH > absZ * 1.15f
+
+        if (chopPhases > 0 && now - chopFirstAt > 900L) {
+            chopPhases = 0
+            chopLastSign = 0
+            chopMaxLinearG = 0.0
+        }
+
+        if (isLateralDominant && now - lastChopAt > 1400L) {
+            if (chopPhases == 0) {
+                val domVal = if (absX >= absY) linX else linY
+                val domG = abs(domVal).toDouble() / SensorManager.GRAVITY_EARTH
+                if (domG >= 1.25) {
+                    chopAxis = if (absX >= absY) 0 else 1
+                    chopLastSign = if (domVal >= 0f) 1 else -1
+                    chopPhases = 1
+                    chopFirstAt = now
+                    chopLastPhaseAt = now
+                    chopMaxLinearG = domG
                 }
-                gForce >= threshold
+            } else if (now - chopLastPhaseAt >= 65L) {
+                val axisVal = if (chopAxis == 0) linX else linY
+                val axisG = abs(axisVal).toDouble() / SensorManager.GRAVITY_EARTH
+                val sign = if (axisVal >= 0f) 1 else -1
+                if (axisG >= 1.25 && sign != chopLastSign) {
+                    chopPhases++
+                    chopLastSign = sign
+                    chopLastPhaseAt = now
+                    if (axisG > chopMaxLinearG) chopMaxLinearG = axisG
+
+                    // 4 alternating half-cycles (+ -> - -> + -> -) = 2 complete Motorola chops
+                    if (chopPhases >= 4) {
+                        val chopStrength = chopMaxLinearG
+                        lastChopAt = now
+                        lastShakeAt = now // prevent double-fire if user also has an Any-Shake macro
+                        chopPhases = 0
+                        chopLastSign = 0
+                        chopMaxLinearG = 0.0
+                        MacroEngine.dispatchTrigger(context, "trigger.shake_device") { node ->
+                            val style = node.getString("style", "chop_chop").lowercase()
+                            if (style != "chop_chop") return@dispatchTrigger false
+                            val threshold = when (node.getString("sensitivity", "medium").lowercase()) {
+                                "high" -> 1.25
+                                "low" -> 2.15
+                                else -> 1.65
+                            }
+                            chopStrength >= threshold
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1B. Multi-oscillation Any-Shake detection (high-pass linear acceleration + direction reversal)
+        if (shakeCount > 0 && now - shakeFirstPeakAt > 750L) {
+            shakeCount = 0
+            shakeMaxLinearG = 0.0
+        }
+
+        if (linearG >= 1.15 && now - lastShakeAt > 1500L) {
+            if (shakeCount == 0) {
+                shakeCount = 1
+                shakeFirstPeakAt = now
+                shakeLastPeakAt = now
+                lastPeakX = linX
+                lastPeakY = linY
+                lastPeakZ = linZ
+                shakeMaxLinearG = linearG
+            } else if (now - shakeLastPeakAt >= 85L) {
+                val dot = linX * lastPeakX + linY * lastPeakY + linZ * lastPeakZ
+                if (dot < 0f) {
+                    shakeCount++
+                    shakeLastPeakAt = now
+                    lastPeakX = linX
+                    lastPeakY = linY
+                    lastPeakZ = linZ
+                    if (linearG > shakeMaxLinearG) shakeMaxLinearG = linearG
+
+                    if (shakeCount >= 3) {
+                        val peakStrength = shakeMaxLinearG
+                        lastShakeAt = now
+                        shakeCount = 0
+                        shakeMaxLinearG = 0.0
+                        MacroEngine.dispatchTrigger(context, "trigger.shake_device") { node ->
+                            val style = node.getString("style", "chop_chop").lowercase()
+                            if (style != "any") return@dispatchTrigger false
+                            val threshold = when (node.getString("sensitivity", "medium").lowercase()) {
+                                "high" -> 1.15
+                                "low" -> 2.10
+                                else -> 1.55
+                            }
+                            peakStrength >= threshold
+                        }
+                    }
+                }
             }
         }
 

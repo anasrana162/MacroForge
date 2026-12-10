@@ -467,23 +467,56 @@ object ActionRunner {
                 val maxVol = am.getStreamMaxVolume(streamType)
                 val target = (maxVol * percent) / 100
                 am.setStreamVolume(streamType, target, 0)
+                if (MacroWidgetUpdater.hasAnyPinnedWidgets(context)) {
+                    MacroWidgetUpdater.updateAllWidgets(context)
+                }
                 info("Set $streamName volume to $percent%")
             }
 
             "action.set_ringer_mode" -> {
-                val mode = node.getString("mode", "vibrate")
+                val mode = node.getString("mode", "vibrate").lowercase()
                 val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                when (mode.lowercase()) {
+                val resolvedMode = if (mode == "cycle") {
+                    when (am.ringerMode) {
+                        AudioManager.RINGER_MODE_NORMAL -> "vibrate"
+                        AudioManager.RINGER_MODE_VIBRATE ->
+                            if (PermissionHelper.hasNotificationPolicyAccess(context)) "silent" else "normal"
+                        else -> "normal"
+                    }
+                } else {
+                    mode
+                }
+                when (resolvedMode) {
                     "normal" -> {
                         if (PermissionHelper.hasNotificationPolicyAccess(context)) {
                             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
                         }
                         am.ringerMode = AudioManager.RINGER_MODE_NORMAL
                     }
+                    "full" -> {
+                        if (PermissionHelper.hasNotificationPolicyAccess(context)) {
+                            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                        }
+                        am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                        am.setStreamVolume(
+                            AudioManager.STREAM_RING,
+                            am.getStreamMaxVolume(AudioManager.STREAM_RING),
+                            0
+                        )
+                        am.setStreamVolume(
+                            AudioManager.STREAM_NOTIFICATION,
+                            am.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION),
+                            0
+                        )
+                    }
                     "vibrate" -> am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
                     "silent" -> {
                         if (PermissionHelper.hasNotificationPolicyAccess(context)) {
+                            // AOSP ZenModeHelper workaround: VIBRATE -> SILENT directly stays internal VIBRATE
+                            if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+                                am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                            }
                             am.ringerMode = AudioManager.RINGER_MODE_SILENT
                         } else {
                             warn("DND access required for Silent mode")
@@ -507,7 +540,19 @@ object ActionRunner {
                         }
                     }
                 }
-                info("Set ringer/DND mode to $mode")
+                if (MacroWidgetUpdater.hasAnyPinnedWidgets(context)) {
+                    MacroWidgetUpdater.updateAllWidgets(context)
+                }
+                info("Set ringer/DND mode to $resolvedMode")
+            }
+
+            "action.lock_screen" -> {
+                val ok = MacroAccessibilityService.performSystemAction("lock_screen")
+                if (ok) {
+                    info("Locked device screen")
+                } else {
+                    warn("Lock Screen failed — enable MacroForge Accessibility Service")
+                }
             }
 
             "action.set_brightness" -> {
@@ -536,6 +581,9 @@ object ActionRunner {
                         (pct * 255) / 100
                     )
                     info("Set brightness to $pct%")
+                }
+                if (MacroWidgetUpdater.hasAnyPinnedWidgets(context)) {
+                    MacroWidgetUpdater.updateAllWidgets(context)
                 }
             }
 
@@ -752,8 +800,16 @@ object ActionRunner {
                         }
                     }
                 } else {
+                    val wifiAdbWasOn = if (manageAdb) {
+                        Settings.Global.getInt(resolver, "adb_wifi_enabled", 0) == 1
+                    } else {
+                        false
+                    }
+                    // Disable Developer Options FIRST so banking apps checking on launch see 0 immediately
+                    runCatching {
+                        Settings.Global.putInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0)
+                    }.onFailure { errors.add("dev:${it.message}") }
                     if (manageAdb) {
-                        val wifiAdbWasOn = Settings.Global.getInt(resolver, "adb_wifi_enabled", 0) == 1
                         if (wifiAdbWasOn) {
                             db.setSetting("restore_adb_wifi", "true")
                         }
@@ -764,9 +820,6 @@ object ActionRunner {
                             Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, 0)
                         }.onFailure { errors.add("adb:${it.message}") }
                     }
-                    runCatching {
-                        Settings.Global.putInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0)
-                    }.onFailure { errors.add("dev:${it.message}") }
                 }
 
                 val devAfter = Settings.Global.getInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, -1)

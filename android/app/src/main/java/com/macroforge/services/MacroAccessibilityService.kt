@@ -34,7 +34,7 @@ class MacroAccessibilityService : AccessibilityService() {
 
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (pkg.isNotBlank() && pkg != packageName) {
-                BankingModeManager.onForegroundAppChanged(applicationContext, pkg)
+                MacroForegroundService.onForegroundPackageObserved(applicationContext, pkg)
             }
         }
 
