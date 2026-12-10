@@ -12,6 +12,7 @@ import {
   SlidersIcon,
   SunMoonIcon,
   TerminalIcon,
+  WifiRadarIcon,
 } from '../../assets/icons';
 import { AppHeader } from '../../components/AppHeader';
 import { PatternBackdrop } from '../../components/PatternBackdrop';
@@ -48,6 +49,7 @@ export const HomeScreen: React.FC = () => {
     openFileManager,
     openSettingsShortcuts,
     openWidgetStudio,
+    openNetworkToolkit,
   } = useDashboard();
 
   return (
@@ -128,6 +130,14 @@ export const HomeScreen: React.FC = () => {
             highlighted
             icon={<GridIcon color={colors.primary} size={20} />}
             onPress={openWidgetStudio}
+          />
+          <QuickActionTile
+            title="Network Toolkit"
+            subtitle="Wi-Fi Signal, LAN & Ping"
+            accentColor={colors.primary}
+            highlighted
+            icon={<WifiRadarIcon color={colors.primary} size={20} />}
+            onPress={openNetworkToolkit}
           />
           <QuickActionTile
             title="File Manager"

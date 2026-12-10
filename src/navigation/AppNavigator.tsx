@@ -11,6 +11,7 @@ import { WidgetStudioBridge } from '../native/WidgetStudioBridge';
 import { HomeScreen } from '../screens/dashboard/HomeScreen';
 import { FileManagerScreen } from '../screens/files/FileManagerScreen';
 import { GuideScreen } from '../screens/guide/GuideScreen';
+import { NetworkToolkitScreen } from '../screens/network/NetworkToolkitScreen';
 import { SystemLogScreen } from '../screens/logs/SystemLogScreen';
 import { ActionBlocksScreen } from '../screens/macros/ActionBlocksScreen';
 import { ComponentPickerScreen } from '../screens/macros/ComponentPickerScreen';
@@ -153,6 +154,8 @@ export const AppNavigator: React.FC = () => {
         return <FileManagerScreen initialPath={route.params?.initialPath} />;
       case 'WidgetStudio':
         return <WidgetStudioScreen editDesignId={route.params?.editDesignId} />;
+      case 'NetworkToolkit':
+        return <NetworkToolkitScreen />;
       case 'Tabs':
       default:
         switch (activeTab) {

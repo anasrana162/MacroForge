@@ -1722,6 +1722,31 @@ export const ACTION_DESCRIPTORS: ComponentDescriptor[] = [
     summarize: (c) => (Number(c.seconds) === 0 ? 'Release Keep Awake' : `Keep awake ${c.seconds ?? 300}s`),
   },
   {
+    type: 'action.wake_on_lan',
+    kind: 'action',
+    title: 'Wake-on-LAN (Magic Packet)',
+    subtitle: 'Wake a PC, Mac, or NAS on your local Wi-Fi network',
+    category: 'Connectivity & Network',
+    fields: [
+      {
+        key: 'macAddress',
+        label: 'Target MAC Address',
+        type: 'text',
+        defaultValue: '',
+        placeholder: 'AA:BB:CC:DD:EE:FF',
+        supportsMagicText: true,
+      },
+      {
+        key: 'broadcastIp',
+        label: 'Broadcast IP (optional)',
+        type: 'text',
+        defaultValue: '255.255.255.255',
+        placeholder: '255.255.255.255',
+      },
+    ],
+    summarize: (c) => (c.macAddress ? `Wake ${String(c.macAddress)}` : 'Send Wake-on-LAN packet'),
+  },
+  {
     type: 'action.file_operation',
     kind: 'action',
     title: 'File Operation (Read / Write / Append / Delete)',

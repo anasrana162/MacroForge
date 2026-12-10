@@ -164,6 +164,16 @@ export const SettingsHomeScreen: React.FC = () => {
 
         <TouchableOpacity
           style={styles.row}
+          onPress={() => navigate({ name: 'NetworkToolkit' })}>
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>Network Toolkit</Text>
+            <Text style={styles.rowSub}>Wi-Fi Signal Meter, LAN Devices, Channels & Wake-on-LAN</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.row}
           onPress={() => navigate({ name: 'Backup' })}>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Backup & Restore</Text>

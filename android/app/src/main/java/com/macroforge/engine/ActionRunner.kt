@@ -956,6 +956,20 @@ object ActionRunner {
                 }
             }
 
+            "action.wake_on_lan" -> {
+                val mac = eval(node.getString("macAddress", "")).trim()
+                val broadcast = eval(node.getString("broadcastIp", "255.255.255.255")).trim()
+                    .ifEmpty { "255.255.255.255" }
+                if (mac.isEmpty()) {
+                    warn("Wake-on-LAN skipped: MAC address is empty")
+                } else {
+                    withContext(Dispatchers.IO) {
+                        com.macroforge.network.LanScannerHelper.sendWakeOnLan(mac, broadcast)
+                    }
+                    info("Sent Wake-on-LAN magic packet to $mac")
+                }
+            }
+
             "action.file_operation" -> {
                 val op = node.getString("operation", "write").lowercase()
                 val rawName = eval(node.getString("fileName", "notes.txt")).trim()

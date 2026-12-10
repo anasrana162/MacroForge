@@ -10,7 +10,8 @@ class MacroForgePackage : ReactPackage {
         return listOf(
             MacroEngineModule(reactContext),
             FileManagerModule(reactContext),
-            WidgetStudioModule(reactContext)
+            WidgetStudioModule(reactContext),
+            NetworkToolkitModule(reactContext)
         )
     }
 

@@ -25,7 +25,8 @@ export type RouteEntry =
   | { name: 'Guide' }
   | { name: 'SettingsShortcuts' }
   | { name: 'FileManager'; params?: { initialPath?: string } }
-  | { name: 'WidgetStudio'; params?: { editDesignId?: string } };
+  | { name: 'WidgetStudio'; params?: { editDesignId?: string } }
+  | { name: 'NetworkToolkit' };
 
 interface NavigationState {
   activeTab: RootTab;

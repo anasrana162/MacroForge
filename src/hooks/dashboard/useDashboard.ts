@@ -74,6 +74,10 @@ export const useDashboard = () => {
     navigate({ name: 'WidgetStudio' });
   }, [navigate]);
 
+  const openNetworkToolkit = useCallback(() => {
+    navigate({ name: 'NetworkToolkit' });
+  }, [navigate]);
+
   const actionBlocksCount = macros.filter((m) => m.isActionBlock).length;
 
   const needsLocationServices = useMemo(
@@ -125,5 +129,6 @@ export const useDashboard = () => {
     openFileManager,
     openSettingsShortcuts,
     openWidgetStudio,
+    openNetworkToolkit,
   };
 };
