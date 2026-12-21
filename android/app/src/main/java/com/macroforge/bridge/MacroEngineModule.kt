@@ -30,6 +30,7 @@ import com.macroforge.services.GeofenceMonitor
 import com.macroforge.services.MacroForegroundService
 import com.macroforge.system.BankingModeManager
 import com.macroforge.system.DeviceModesHelper
+import com.macroforge.system.MacroPermissionChecker
 import com.macroforge.system.PermissionHelper
 import com.macroforge.system.WifiHelper
 import com.macroforge.widgets.MacroWidgetUpdater
@@ -57,17 +58,27 @@ class MacroEngineModule(private val reactContext: ReactApplicationContext) :
         }
     }
 
+    private val macroOpenListener: (String) -> Unit = { macroId ->
+        if (listenerCount > 0 && reactContext.hasActiveReactInstance()) {
+            reactContext
+                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                .emit("MacroForgeOpenMacro", macroId)
+        }
+    }
+
     override fun getName(): String = "MacroEngineModule"
 
     override fun initialize() {
         super.initialize()
         MacroEngine.addLogListener(logListener)
         MacroEngine.addMacroChangeListener(macroChangeListener)
+        com.macroforge.MainActivity.addMacroOpenListener(macroOpenListener)
     }
 
     override fun invalidate() {
         MacroEngine.removeLogListener(logListener)
         MacroEngine.removeMacroChangeListener(macroChangeListener)
+        com.macroforge.MainActivity.removeMacroOpenListener(macroOpenListener)
         super.invalidate()
     }
 
@@ -217,6 +228,19 @@ class MacroEngineModule(private val reactContext: ReactApplicationContext) :
     @ReactMethod
     fun testRunMacro(macroId: String, triggerId: String?, promise: Promise) {
         try {
+            val macro = MacroDatabase.getInstance(reactContext).getMacroById(macroId)
+            if (macro != null) {
+                val missing = MacroPermissionChecker.findMissingRequirements(
+                    reactContext,
+                    macro,
+                    triggerId ?: ""
+                )
+                if (missing.isNotEmpty()) {
+                    MacroPermissionChecker.launchPermissionPrompt(reactContext, macroId)
+                    promise.resolve(false)
+                    return
+                }
+            }
             val ok = MacroEngine.testRunMacro(reactContext, macroId, triggerId ?: "")
             promise.resolve(ok)
         } catch (e: Exception) {
@@ -225,7 +249,7 @@ class MacroEngineModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun pinMacroShortcut(macroId: String, promise: Promise) {
+    fun pinMacroShortcut(macroId: String, mode: String, promise: Promise) {
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 promise.resolve(false)
@@ -242,12 +266,27 @@ class MacroEngineModule(private val reactContext: ReactApplicationContext) :
                 promise.resolve(false)
                 return
             }
-            val launchIntent = Intent(reactContext, ShortcutActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                putExtra(ShortcutActivity.EXTRA_MACRO_ID, macro.id)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val isOpenMode = mode.equals("open", ignoreCase = true)
+            val launchIntent = if (isOpenMode) {
+                Intent(reactContext, com.macroforge.MainActivity::class.java).apply {
+                    action = Intent.ACTION_VIEW
+                    putExtra(com.macroforge.MainActivity.EXTRA_OPEN_MACRO_ID, macro.id)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+            } else {
+                Intent(reactContext, ShortcutActivity::class.java).apply {
+                    action = "com.macroforge.RUN_MACRO_${macro.id}"
+                    putExtra(ShortcutActivity.EXTRA_MACRO_ID, macro.id)
+                    putExtra(ShortcutActivity.EXTRA_MACRO_MODE, "run")
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                            Intent.FLAG_ACTIVITY_NO_ANIMATION
+                    )
+                }
             }
-            val shortcut = ShortcutInfo.Builder(reactContext, "macro_${macro.id}")
+            val shortcutId = if (isOpenMode) "macro_open_${macro.id}" else "macro_run_${macro.id}"
+            val shortcut = ShortcutInfo.Builder(reactContext, shortcutId)
                 .setShortLabel(macro.name.take(25))
                 .setLongLabel(macro.name)
                 .setIcon(Icon.createWithResource(reactContext, R.mipmap.ic_launcher))
@@ -258,6 +297,11 @@ class MacroEngineModule(private val reactContext: ReactApplicationContext) :
         } catch (e: Exception) {
             promise.reject("PIN_SHORTCUT_ERR", e)
         }
+    }
+
+    @ReactMethod
+    fun consumePendingOpenMacroId(promise: Promise) {
+        promise.resolve(com.macroforge.MainActivity.consumePendingOpenMacroId() ?: "")
     }
 
     // --- Variables CRUD ---

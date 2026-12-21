@@ -26,6 +26,7 @@ class MacroAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        runCatching { BankingModeManager.onAccessibilityReconnected(applicationContext) }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

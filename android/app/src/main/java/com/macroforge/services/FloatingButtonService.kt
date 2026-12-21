@@ -18,6 +18,7 @@ import android.widget.TextView
 import com.macroforge.data.FloatingButtonConfig
 import com.macroforge.data.MacroDatabase
 import com.macroforge.engine.MacroEngine
+import com.macroforge.system.MacroPermissionChecker
 import kotlin.math.abs
 
 /**
@@ -138,7 +139,15 @@ class FloatingButtonService : Service() {
                         MacroDatabase.getInstance(applicationContext)
                             .updateFloatingButtonPosition(btn.id, params.x, params.y)
                     } else {
-                        MacroEngine.testRunMacro(applicationContext, btn.macroId)
+                        val appCtx = applicationContext
+                        val macro = MacroDatabase.getInstance(appCtx).getMacroById(btn.macroId)
+                        if (macro != null &&
+                            MacroPermissionChecker.findMissingRequirements(appCtx, macro).isNotEmpty()
+                        ) {
+                            MacroPermissionChecker.launchPermissionPrompt(appCtx, btn.macroId)
+                        } else {
+                            MacroEngine.testRunMacro(appCtx, btn.macroId)
+                        }
                     }
                     true
                 }

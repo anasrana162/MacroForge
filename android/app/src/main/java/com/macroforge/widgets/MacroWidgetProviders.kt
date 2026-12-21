@@ -21,6 +21,7 @@ import com.macroforge.services.MacroAccessibilityService
 import com.macroforge.services.MacroForegroundService
 import com.macroforge.system.BankingModeManager
 import com.macroforge.system.DeviceModesHelper
+import com.macroforge.system.MacroPermissionChecker
 import com.macroforge.system.PermissionHelper
 
 class MacroControlPanelWidgetProvider : AppWidgetProvider() {
@@ -95,10 +96,19 @@ class WidgetActionReceiver : BroadcastReceiver() {
         when (type) {
             "macro" -> {
                 if (target.isNotEmpty()) {
-                    if (!MacroForegroundService.isRunning) {
-                        runCatching { MacroForegroundService.start(context.applicationContext) }
+                    val appCtx = context.applicationContext
+                    val macro = MacroDatabase.getInstance(appCtx).getMacroById(target)
+                    if (macro != null) {
+                        val missing = MacroPermissionChecker.findMissingRequirements(appCtx, macro)
+                        if (missing.isNotEmpty()) {
+                            MacroPermissionChecker.launchPermissionPrompt(appCtx, target)
+                            return
+                        }
                     }
-                    MacroEngine.testRunMacro(context.applicationContext, target)
+                    if (!MacroForegroundService.isRunning) {
+                        runCatching { MacroForegroundService.start(appCtx) }
+                    }
+                    MacroEngine.testRunMacro(appCtx, target)
                 }
             }
             "folder", "file_manager" -> {

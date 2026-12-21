@@ -958,11 +958,62 @@ object MacroWidgetUpdater {
         requestCode: Int,
         tile: JSONObject
     ): PendingIntent {
+        val type = tile.optString("type", "macro").trim()
+        val target = tile.optString("target", "").trim()
+        val extra = tile.optString("extra", "").trim()
+
+        // Use PendingIntent.getActivity -> ShortcutActivity for tiles that may launch
+        // apps/Settings or show a permission prompt dialog so Android 14-17 Background
+        // Activity Launch (BAL) restrictions never silently block them.
+        val needsActivityTrampoline = when (type) {
+            "macro",
+            "lock_screen",
+            "ringer_cycle",
+            "banking",
+            "folder",
+            "file_manager",
+            "settings",
+            "app",
+            "system_screen",
+            "clock_app",
+            "open_app" -> true
+            "brightness" -> !Settings.System.canWrite(context)
+            else -> false
+        }
+
+        if (needsActivityTrampoline) {
+            val actIntent = Intent(context, com.macroforge.ShortcutActivity::class.java).apply {
+                action = "com.macroforge.WIDGET_ACT_${type}_${requestCode}"
+                if (type == "macro") {
+                    putExtra(com.macroforge.ShortcutActivity.EXTRA_MACRO_ID, target)
+                    putExtra(
+                        com.macroforge.ShortcutActivity.EXTRA_MACRO_MODE,
+                        com.macroforge.ShortcutActivity.MODE_RUN
+                    )
+                } else {
+                    putExtra(com.macroforge.ShortcutActivity.EXTRA_WIDGET_TILE_TYPE, type)
+                    putExtra(com.macroforge.ShortcutActivity.EXTRA_WIDGET_TILE_TARGET, target)
+                    putExtra(com.macroforge.ShortcutActivity.EXTRA_WIDGET_TILE_EXTRA, extra)
+                }
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
+            }
+            return PendingIntent.getActivity(
+                context,
+                requestCode,
+                actIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
         val intent = Intent(context, WidgetActionReceiver::class.java).apply {
             action = WidgetActionReceiver.ACTION_TILE_CLICK
-            putExtra("type", tile.optString("type", "macro"))
-            putExtra("target", tile.optString("target", ""))
-            putExtra("extra", tile.optString("extra", ""))
+            putExtra("type", type)
+            putExtra("target", target)
+            putExtra("extra", extra)
             putExtra("label", tile.optString("label", ""))
         }
         return PendingIntent.getBroadcast(

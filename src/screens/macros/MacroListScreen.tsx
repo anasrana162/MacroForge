@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FlatList,
   ScrollView,
@@ -13,11 +13,14 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { ColorTheme } from '../../constants/color';
 import { useMacroList } from '../../hooks/macros/useMacroList';
 import { LayoutMetrics, useStyles } from '../../hooks/useStyles';
+import { MacroDefinition } from '../../types/macro';
 import { MacroCard } from './components/MacroCard';
+import { PinShortcutModal } from './components/PinShortcutModal';
 import { TestRunTriggerModal } from './components/TestRunTriggerModal';
 
 export const MacroListScreen: React.FC = () => {
   const { styles, colors } = useStyles(themeStyles);
+  const [pendingPinMacro, setPendingPinMacro] = useState<MacroDefinition | null>(null);
   const {
     searchQuery,
     setSearchQuery,
@@ -84,7 +87,7 @@ export const MacroListScreen: React.FC = () => {
             onPress={() => openEditMacro(item.id)}
             onToggle={(enabled) => toggleMacroEnabled(item.id, enabled)}
             onTestRun={() => requestTestRun(item)}
-            onPinShortcut={() => pinMacroShortcut(item.id)}
+            onPinShortcut={() => setPendingPinMacro(item)}
             onDeletePress={() => setPendingDeleteId(item.id)}
           />
         )}
@@ -113,6 +116,18 @@ export const MacroListScreen: React.FC = () => {
         macro={pendingTestMacro}
         onCancel={() => setPendingTestMacro(null)}
         onSelectTrigger={confirmTestRunTrigger}
+      />
+
+      <PinShortcutModal
+        visible={Boolean(pendingPinMacro)}
+        macro={pendingPinMacro}
+        onCancel={() => setPendingPinMacro(null)}
+        onSelectMode={(mode) => {
+          if (pendingPinMacro) {
+            pinMacroShortcut(pendingPinMacro.id, mode);
+          }
+          setPendingPinMacro(null);
+        }}
       />
     </View>
   );

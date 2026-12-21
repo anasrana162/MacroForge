@@ -24,7 +24,8 @@ interface NativeMacroEngineSpec {
   setMacroEnabled(macroId: string, enabled: boolean): Promise<boolean>;
   deleteMacro(macroId: string): Promise<boolean>;
   testRunMacro(macroId: string, triggerId: string): Promise<boolean>;
-  pinMacroShortcut(macroId: string): Promise<boolean>;
+  pinMacroShortcut(macroId: string, mode: string): Promise<boolean>;
+  consumePendingOpenMacroId(): Promise<string>;
   getAllVariables(): Promise<string>;
   saveVariable(name: string, type: string, value: string): Promise<boolean>;
   deleteVariable(name: string): Promise<boolean>;
@@ -110,8 +111,13 @@ export const MacroEngineBridge = {
     return requireNative().testRunMacro(macroId, triggerId);
   },
 
-  async pinMacroShortcut(macroId: string): Promise<boolean> {
-    return requireNative().pinMacroShortcut(macroId);
+  async pinMacroShortcut(macroId: string, mode: 'run' | 'open' = 'run'): Promise<boolean> {
+    return requireNative().pinMacroShortcut(macroId, mode);
+  },
+
+  async consumePendingOpenMacroId(): Promise<string> {
+    if (!nativeModule?.consumePendingOpenMacroId) return '';
+    return nativeModule.consumePendingOpenMacroId();
   },
 
   async getAllVariables(): Promise<MacroVariable[]> {
@@ -260,6 +266,18 @@ export const MacroEngineBridge = {
       return () => {};
     }
     const sub = emitter.addListener('MacroForgeMacrosChanged', callback);
+    return () => sub.remove();
+  },
+
+  subscribeToOpenMacro(callback: (macroId: string) => void): () => void {
+    if (!emitter) {
+      return () => {};
+    }
+    const sub = emitter.addListener('MacroForgeOpenMacro', (raw: unknown) => {
+      if (typeof raw === 'string' && raw.trim().length > 0) {
+        callback(raw.trim());
+      }
+    });
     return () => sub.remove();
   },
 };

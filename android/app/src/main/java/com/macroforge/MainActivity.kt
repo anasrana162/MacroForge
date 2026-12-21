@@ -26,6 +26,7 @@ class MainActivity : ReactActivity() {
     if (!hasDeepLink && isLauncherLaunch(intent)) {
       pendingOpenFolderPath = null
       pendingEditWidgetDesignId = null
+      pendingOpenMacroId = null
       pendingResetToHome = true
       resetHomeListeners.forEach { runCatching { it() } }
     }
@@ -37,10 +38,20 @@ class MainActivity : ReactActivity() {
     handleShortcutIntent(intent)
   }
 
+  override fun onResume() {
+    super.onResume()
+    runCatching {
+      if (MacroWidgetUpdater.hasAnyPinnedWidgets(applicationContext)) {
+        MacroWidgetUpdater.updateAllWidgets(applicationContext)
+      }
+    }
+  }
+
   override fun onDestroy() {
     if (isFinishing) {
       pendingOpenFolderPath = null
       pendingEditWidgetDesignId = null
+      pendingOpenMacroId = null
       pendingResetToHome = true
     }
     super.onDestroy()
@@ -86,22 +97,48 @@ class MainActivity : ReactActivity() {
       widgetEditListeners.forEach { runCatching { it(editDesignId) } }
     }
 
+    val openMacroId = intent.getStringExtra(EXTRA_OPEN_MACRO_ID)?.trim()
+    if (!openMacroId.isNullOrEmpty()) {
+      handled = true
+      pendingResetToHome = false
+      pendingOpenMacroId = openMacroId
+      macroOpenListeners.forEach { runCatching { it(openMacroId) } }
+    }
+
     return handled
   }
 
   companion object {
     const val EXTRA_OPEN_FOLDER_PATH = "open_folder_path"
     const val EXTRA_EDIT_WIDGET_DESIGN_ID = "edit_widget_design_id"
+    const val EXTRA_OPEN_MACRO_ID = "open_macro_id"
 
     @Volatile
     private var pendingOpenFolderPath: String? = null
     @Volatile
     private var pendingEditWidgetDesignId: String? = null
     @Volatile
+    private var pendingOpenMacroId: String? = null
+    @Volatile
     private var pendingResetToHome: Boolean = false
     private val folderListeners = CopyOnWriteArrayList<(String) -> Unit>()
     private val widgetEditListeners = CopyOnWriteArrayList<(String) -> Unit>()
+    private val macroOpenListeners = CopyOnWriteArrayList<(String) -> Unit>()
     private val resetHomeListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    fun consumePendingOpenMacroId(): String? {
+      val value = pendingOpenMacroId
+      pendingOpenMacroId = null
+      return value
+    }
+
+    fun addMacroOpenListener(listener: (String) -> Unit) {
+      macroOpenListeners.add(listener)
+    }
+
+    fun removeMacroOpenListener(listener: (String) -> Unit) {
+      macroOpenListeners.remove(listener)
+    }
 
     fun consumePendingFolderPath(): String? {
       val value = pendingOpenFolderPath

@@ -60,16 +60,22 @@ export const AppNavigator: React.FC = () => {
     const unsubResetHome = WidgetStudioBridge.subscribeToResetHome(() => {
       resetToTab('Home');
     });
+    const unsubOpenMacro = MacroEngineBridge.subscribeToOpenMacro((macroId) => {
+      navigate({ name: 'MacroEditor', params: { macroId } });
+    });
 
     Promise.all([
       FileManagerBridge.consumePendingOpenFolder(),
       WidgetStudioBridge.consumePendingEditWidgetId(),
       WidgetStudioBridge.consumePendingResetHome(),
-    ]).then(([folderPath, designId, shouldResetHome]) => {
+      MacroEngineBridge.consumePendingOpenMacroId(),
+    ]).then(([folderPath, designId, shouldResetHome, openMacroId]) => {
       if (folderPath) {
         navigate({ name: 'FileManager', params: { initialPath: folderPath } });
       } else if (designId) {
         navigate({ name: 'WidgetStudio', params: { editDesignId: designId } });
+      } else if (openMacroId) {
+        navigate({ name: 'MacroEditor', params: { macroId: openMacroId } });
       } else if (shouldResetHome) {
         resetToTab('Home');
       }
@@ -106,6 +112,7 @@ export const AppNavigator: React.FC = () => {
       unsubFolder();
       unsubWidget();
       unsubResetHome();
+      unsubOpenMacro();
       appStateSub.remove();
       backSub.remove();
     };

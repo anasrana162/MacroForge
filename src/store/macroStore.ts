@@ -64,7 +64,7 @@ interface MacroStoreState {
   toggleMacroEnabled: (macroId: string, enabled: boolean) => Promise<void>;
   deleteMacro: (macroId: string) => Promise<void>;
   testRunMacro: (macroId: string, triggerId?: string) => Promise<void>;
-  pinMacroShortcut: (macroId: string) => Promise<void>;
+  pinMacroShortcut: (macroId: string, mode?: 'run' | 'open') => Promise<void>;
   saveVariable: (name: string, type: string, value: string) => Promise<void>;
   deleteVariable: (name: string) => Promise<void>;
   applyStopwatchAction: (
@@ -224,20 +224,27 @@ export const useMacroStore = create<MacroStoreState>((set, get) => ({
 
   testRunMacro: async (macroId, triggerId = '') => {
     try {
-      await MacroEngineBridge.testRunMacro(macroId, triggerId);
-      useToastStore.getState().showToast('Test run dispatched', 'success');
+      const ok = await MacroEngineBridge.testRunMacro(macroId, triggerId);
+      if (ok) {
+        useToastStore.getState().showToast('Test run dispatched', 'success');
+      }
     } catch (e) {
       useToastStore.getState().showToast(`Test run failed: ${String(e)}`, 'error');
     }
   },
 
-  pinMacroShortcut: async (macroId) => {
+  pinMacroShortcut: async (macroId, mode = 'run') => {
     try {
-      const ok = await MacroEngineBridge.pinMacroShortcut(macroId);
+      const ok = await MacroEngineBridge.pinMacroShortcut(macroId, mode);
       if (ok) {
         useToastStore
           .getState()
-          .showToast('Home Screen shortcut prompt sent', 'success');
+          .showToast(
+            mode === 'open'
+              ? 'Open-in-App shortcut prompt sent'
+              : 'Silent Run shortcut prompt sent',
+            'success',
+          );
       } else {
         useToastStore
           .getState()
