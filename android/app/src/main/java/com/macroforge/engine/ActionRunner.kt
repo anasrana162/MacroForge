@@ -34,6 +34,7 @@ import com.macroforge.data.MacroDatabase
 import com.macroforge.data.MacroDefinition
 import com.macroforge.data.MacroVariable
 import com.macroforge.data.TriggerContext
+import com.macroforge.linux.AlpineLinuxManager
 import com.macroforge.services.GeofenceMonitor
 import com.macroforge.services.MacroAccessibilityService
 import com.macroforge.services.MacroForegroundService
@@ -1172,6 +1173,39 @@ object ActionRunner {
             "action.refresh_widgets" -> {
                 MacroWidgetUpdater.updateAllWidgets(context)
                 info("Refreshed all MacroForge Home Screen widgets")
+            }
+
+            "action.run_linux_command" -> {
+                val cmd = eval(node.getString("command", "")).trim()
+                val workDir = eval(node.getString("workDir", "/root")).trim().ifEmpty { "/root" }
+                val saveVar = node.getString("saveToVariable", "").trim()
+                val timeoutSecs = node.getInt("timeoutSeconds", 30).coerceIn(2, 180)
+                if (cmd.isEmpty()) {
+                    warn("Run Linux Command skipped: empty command")
+                    return
+                }
+                if (!AlpineLinuxManager.isInstalled(context)) {
+                    warn("Alpine Linux is not installed yet — open Linux Terminal in MacroForge to download it first")
+                    return
+                }
+                val res = withContext(Dispatchers.IO) {
+                    AlpineLinuxManager.runCommandSync(context, cmd, workDir, timeoutSecs)
+                }
+                if (saveVar.isNotEmpty()) {
+                    val outText = res.output.ifEmpty { res.error }
+                    if (localVars.containsKey(saveVar)) {
+                        localVars[saveVar] = outText
+                    } else {
+                        db.upsertVariable(MacroVariable(saveVar, "STRING", outText))
+                    }
+                }
+                if (res.exitCode == 0) {
+                    val snippet = res.output.replace("\n", " ").take(120)
+                    info("Linux cmd OK (exit 0)${if (snippet.isNotEmpty()) ": $snippet" else ""}")
+                } else {
+                    val errText = (res.error.ifEmpty { res.output }).replace("\n", " ").take(140)
+                    warn("Linux cmd exited ${res.exitCode}: $errText")
+                }
             }
 
             else -> {

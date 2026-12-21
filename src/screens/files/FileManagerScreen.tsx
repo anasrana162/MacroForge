@@ -15,6 +15,7 @@ import { ColorTheme } from '../../constants/color';
 import { useFileManager } from '../../hooks/files/useFileManager';
 import { LayoutMetrics, useStyles } from '../../hooks/useStyles';
 import { FileEntry, FileSortBy } from '../../native/FileManagerBridge';
+import { useNavigationStore } from '../../store/navigationStore';
 import { FileActionSheetModal } from './components/FileActionSheetModal';
 import { FileInputModal } from './components/FileInputModal';
 import { FileViewerModal } from './components/FileViewerModal';
@@ -355,6 +356,12 @@ export const FileManagerScreen: React.FC<FileManagerScreenProps> = ({ initialPat
         entry={actionEntry}
         onClose={() => setActionEntry(null)}
         onPinFolder={handlePinFolderShortcut}
+        onOpenInTerminal={(entry) => {
+          setActionEntry(null);
+          useNavigationStore
+            .getState()
+            .navigate({ name: 'LinuxTerminal', params: { initialWorkDir: entry.path } });
+        }}
         onExtract={handleExtractArchive}
         onZip={(entry) => {
           setActionEntry(null);

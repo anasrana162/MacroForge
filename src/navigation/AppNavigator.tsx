@@ -11,6 +11,7 @@ import { WidgetStudioBridge } from '../native/WidgetStudioBridge';
 import { HomeScreen } from '../screens/dashboard/HomeScreen';
 import { FileManagerScreen } from '../screens/files/FileManagerScreen';
 import { GuideScreen } from '../screens/guide/GuideScreen';
+import { LinuxTerminalScreen } from '../screens/linux/LinuxTerminalScreen';
 import { NetworkToolkitScreen } from '../screens/network/NetworkToolkitScreen';
 import { SystemLogScreen } from '../screens/logs/SystemLogScreen';
 import { ActionBlocksScreen } from '../screens/macros/ActionBlocksScreen';
@@ -156,6 +157,8 @@ export const AppNavigator: React.FC = () => {
         return <WidgetStudioScreen editDesignId={route.params?.editDesignId} />;
       case 'NetworkToolkit':
         return <NetworkToolkitScreen />;
+      case 'LinuxTerminal':
+        return <LinuxTerminalScreen initialWorkDir={route.params?.initialWorkDir} />;
       case 'Tabs':
       default:
         switch (activeTab) {

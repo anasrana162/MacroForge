@@ -67,6 +67,18 @@ export const SettingsHomeScreen: React.FC = () => {
 
         <TouchableOpacity
           style={styles.row}
+          onPress={() => navigate({ name: 'LinuxTerminal' })}>
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>Linux Terminal (Alpine ARM64)</Text>
+            <Text style={styles.rowSub}>
+              Built-in standalone Linux shell with apk, Python, Git, Node &amp; /sdcard access
+            </Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.row}
           onPress={() => navigate({ name: 'FileManager' })}>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>File Manager</Text>

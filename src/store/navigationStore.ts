@@ -26,7 +26,8 @@ export type RouteEntry =
   | { name: 'SettingsShortcuts' }
   | { name: 'FileManager'; params?: { initialPath?: string } }
   | { name: 'WidgetStudio'; params?: { editDesignId?: string } }
-  | { name: 'NetworkToolkit' };
+  | { name: 'NetworkToolkit' }
+  | { name: 'LinuxTerminal'; params?: { initialWorkDir?: string } };
 
 interface NavigationState {
   activeTab: RootTab;

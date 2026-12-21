@@ -50,6 +50,7 @@ export const HomeScreen: React.FC = () => {
     openSettingsShortcuts,
     openWidgetStudio,
     openNetworkToolkit,
+    openLinuxTerminal,
   } = useDashboard();
 
   return (
@@ -138,6 +139,14 @@ export const HomeScreen: React.FC = () => {
             highlighted
             icon={<WifiRadarIcon color={colors.primary} size={20} />}
             onPress={openNetworkToolkit}
+          />
+          <QuickActionTile
+            title="Linux Terminal"
+            subtitle="Alpine Linux • apk, Python, Git"
+            accentColor={colors.primary}
+            highlighted
+            icon={<TerminalIcon color={colors.primary} size={20} />}
+            onPress={openLinuxTerminal}
           />
           <QuickActionTile
             title="File Manager"

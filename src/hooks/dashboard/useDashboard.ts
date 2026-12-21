@@ -78,6 +78,10 @@ export const useDashboard = () => {
     navigate({ name: 'NetworkToolkit' });
   }, [navigate]);
 
+  const openLinuxTerminal = useCallback(() => {
+    navigate({ name: 'LinuxTerminal' });
+  }, [navigate]);
+
   const actionBlocksCount = macros.filter((m) => m.isActionBlock).length;
 
   const needsLocationServices = useMemo(
@@ -130,5 +134,6 @@ export const useDashboard = () => {
     openSettingsShortcuts,
     openWidgetStudio,
     openNetworkToolkit,
+    openLinuxTerminal,
   };
 };

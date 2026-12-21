@@ -9,6 +9,7 @@ interface FileActionSheetModalProps {
   entry: FileEntry | null;
   onClose: () => void;
   onPinFolder: (entry: FileEntry) => void;
+  onOpenInTerminal?: (entry: FileEntry) => void;
   onExtract: (entry: FileEntry) => void;
   onZip: (entry: FileEntry) => void;
   onCopy: (entry: FileEntry) => void;
@@ -23,6 +24,7 @@ export const FileActionSheetModal: React.FC<FileActionSheetModalProps> = ({
   entry,
   onClose,
   onPinFolder,
+  onOpenInTerminal,
   onExtract,
   onZip,
   onCopy,
@@ -53,9 +55,18 @@ export const FileActionSheetModal: React.FC<FileActionSheetModalProps> = ({
           </Text>
 
           {entry.isDirectory ? (
-            <TouchableOpacity style={styles.primaryAction} onPress={() => onPinFolder(entry)}>
-              <Text style={styles.primaryActionText}>Add Folder Shortcut to Home Screen</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity style={styles.primaryAction} onPress={() => onPinFolder(entry)}>
+                <Text style={styles.primaryActionText}>Add Folder Shortcut to Home Screen</Text>
+              </TouchableOpacity>
+              {onOpenInTerminal ? (
+                <TouchableOpacity
+                  style={styles.actionRow}
+                  onPress={() => onOpenInTerminal(entry)}>
+                  <Text style={styles.actionText}>Open in Linux Terminal</Text>
+                </TouchableOpacity>
+              ) : null}
+            </>
           ) : null}
 
           {isArchive ? (

@@ -1957,6 +1957,48 @@ export const ACTION_DESCRIPTORS: ComponentDescriptor[] = [
     fields: [],
     summarize: () => 'Refresh all Home Screen widgets',
   },
+  {
+    type: 'action.run_linux_command',
+    kind: 'action',
+    title: 'Run Linux Command (Alpine)',
+    subtitle: 'Execute a shell/Python/Git command inside Alpine Linux and optionally save output',
+    category: 'System & Shortcuts',
+    fields: [
+      {
+        key: 'command',
+        label: 'Linux Command',
+        type: 'text',
+        defaultValue: '',
+        placeholder: 'e.g., python3 /sdcard/script.py or uname -a',
+        supportsMagicText: true,
+      },
+      {
+        key: 'workDir',
+        label: 'Working Directory',
+        type: 'text',
+        defaultValue: '/root',
+        placeholder: '/root or /sdcard',
+      },
+      {
+        key: 'saveToVariable',
+        label: 'Save Output to Variable (Optional)',
+        type: 'text',
+        defaultValue: '',
+        placeholder: 'e.g., linux_out',
+      },
+      {
+        key: 'timeoutSeconds',
+        label: 'Timeout (seconds)',
+        type: 'number',
+        defaultValue: 30,
+        placeholder: '30',
+      },
+    ],
+    summarize: (c) => {
+      const cmd = String(c.command ?? '').trim();
+      return cmd ? `Linux: ${cmd.slice(0, 32)}` : 'Run Linux command';
+    },
+  },
 ];
 
 export const CONSTRAINT_DESCRIPTORS: ComponentDescriptor[] = [

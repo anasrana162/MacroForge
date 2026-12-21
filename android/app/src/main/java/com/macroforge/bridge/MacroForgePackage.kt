@@ -11,7 +11,8 @@ class MacroForgePackage : ReactPackage {
             MacroEngineModule(reactContext),
             FileManagerModule(reactContext),
             WidgetStudioModule(reactContext),
-            NetworkToolkitModule(reactContext)
+            NetworkToolkitModule(reactContext),
+            LinuxTerminalModule(reactContext)
         )
     }
 
